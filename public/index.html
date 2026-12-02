@@ -491,6 +491,38 @@ nav.bottom .nv:active svg{transform:scale(.9)}
 .q-book .t span{font-size:12.5px;color:var(--text-3)}
 .q-book .n{font-size:13px;font-weight:700;color:#c75b2a}
 .fox-sheet{background:var(--night);color:#fdf3dc}
+/* 내 목소리로 남기기(문장 녹음) */
+.my-voice{display:flex;flex-direction:column;gap:6px}
+.my-voice .btn.line{padding:10px 8px;font-size:14px}
+.my-voice .btn.line small{font-size:12px;color:var(--text-3);font-weight:500;margin-left:4px}
+.mv-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.mv-row .btn{flex:none}
+.mv-rec{display:flex;align-items:center;gap:10px;background:var(--night);color:#fdf3dc;border-radius:14px;padding:10px 12px;font-size:14px}
+.mv-rec i{width:10px;height:10px;border-radius:50%;background:var(--rose);animation:mvBlink 1s infinite}
+.mv-rec .num{flex:1}
+.mv-rec .btn{background:#f6c453;color:#1f2a55}
+@keyframes mvBlink{50%{opacity:.25}}
+.mv-mark{font-size:11.5px;font-weight:700;color:var(--coral-ink);background:var(--coral-soft);border-radius:999px;padding:1px 7px;margin-left:6px;white-space:nowrap}
+.quote .src .acts{display:flex;gap:12px;align-items:center;flex:none}
+.nc-btns{display:flex;gap:8px;flex-wrap:wrap}
+.nc-btns .btn{margin-top:6px}
+/* 이어서 듣기 */
+.listen-sheet{background:var(--night);color:#fdf3dc}
+.ls-top{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:#f6c453;font-weight:700}
+.ls-q{font-size:19px;line-height:1.7;font-weight:600;letter-spacing:-0.02em;overflow-wrap:anywhere;text-align:center;max-height:42vh;overflow:auto;padding:4px 2px}
+.ls-q .ul{background-image:linear-gradient(transparent 62%,rgba(246,196,83,.35) 62% 92%,transparent 92%)}
+.ls-src{font-size:13px;color:rgba(253,243,220,.72);line-height:1.6;text-align:center}
+.ls-who{display:inline-block;font-size:12px;border-radius:999px;padding:1px 8px;background:rgba(255,255,255,.12);margin-top:4px}
+.ls-who.me{background:#f6c453;color:#1f2a55;font-weight:700}
+.ls-ctl{display:flex;justify-content:center;align-items:center;gap:18px}
+.ls-ctl button{border:0;background:rgba(255,255,255,.12);color:#fdf3dc;width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.ls-ctl button.big{width:64px;height:64px;background:#f6c453;color:#1f2a55}
+.ls-ctl button:disabled{opacity:.35}
+.ls-speed{display:flex;justify-content:center;align-items:center;gap:6px;font-size:13px;color:rgba(253,243,220,.72)}
+.ls-speed button{border:1px solid rgba(255,255,255,.25);background:none;color:#fdf3dc;border-radius:999px;padding:4px 11px;font-size:13px}
+.ls-speed button[aria-pressed="true"]{background:#fdf3dc;color:#1f2a55;border-color:#fdf3dc;font-weight:700}
+.listen-sheet .hint{color:rgba(253,243,220,.6);text-align:center;font-size:12.5px}
+.listen-sheet .linkbtn.muted{color:rgba(253,243,220,.7)}
 .fox-why{display:block;font-size:13.5px;line-height:1.6;color:rgba(253,243,220,.85);margin:4px 0 8px;white-space:pre-wrap}
 .fox-pick{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;padding:6px 4px 4px}
 .fox-pick .fox-pic svg{overflow:visible}
@@ -651,16 +683,17 @@ nav.bottom .nv:active svg{transform:scale(.9)}
 <script>
 // ───────────────────────── 저장소 (폰 안의 IndexedDB) ─────────────────────────
 // 기록은 폰 안에만 저장한다. 서버로 보내지 않는다.
-const DB_NAME = "booktrack", STORE = "books", PIC_STORE = "pictures";
+const DB_NAME = "booktrack", STORE = "books", PIC_STORE = "pictures", VOICE_STORE = "voices";
 let dbPromise = null;
 function openDB(){
   if(!dbPromise) dbPromise = new Promise((res, rej) => {
-    // 버전 2(2026-11): 그림 상자 칸 추가. 책 칸은 건드리지 않는다
-    const r = indexedDB.open(DB_NAME, 2);
+    // 버전 2(2026-11): 그림 상자 칸 추가. 버전 3(2026-12): 문장 녹음(내 목소리) 칸 추가. 책 칸은 건드리지 않는다
+    const r = indexedDB.open(DB_NAME, 3);
     r.onupgradeneeded = () => {
       const db = r.result;
       if(!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, {keyPath: "id"});
       if(!db.objectStoreNames.contains(PIC_STORE)) db.createObjectStore(PIC_STORE, {keyPath: "id"});
+      if(!db.objectStoreNames.contains(VOICE_STORE)) db.createObjectStore(VOICE_STORE, {keyPath: "id"});
     };
     r.onsuccess = () => {
       // 다른 탭에 열린 새 버전이 저장소를 올리려 하면 길을 비켜 준다
@@ -701,6 +734,25 @@ async function picDelete(id){
     tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error);
   });
 }
+// 문장 녹음: {id: 문장 id, bookId, blob, dur(초), createdAt}. 폰 안에만 저장한다
+async function voiceStoreAll(){
+  const db = await openDB();
+  return new Promise((res, rej) => {
+    const r = db.transaction(VOICE_STORE).objectStore(VOICE_STORE).getAll();
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+}
+async function voiceStore(op, v){
+  const db = await openDB();
+  return new Promise((res, rej) => {
+    const tx = db.transaction(VOICE_STORE, "readwrite");
+    if(op === "put") tx.objectStore(VOICE_STORE).put(v); else tx.objectStore(VOICE_STORE).delete(v);
+    tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error);
+  });
+}
+const voices = new Map();
+async function saveVoice(v){ await voiceStore("put", v); voices.set(v.id, v); }
+async function dropVoice(id){ if(!voices.has(id)) return; voices.delete(id); try { await voiceStore("del", id); } catch(e){ console.error(e); } }
 async function dbPut(book){
   const db = await openDB();
   return new Promise((res, rej) => {
@@ -1302,7 +1354,7 @@ function around(text, q){
 function quoteCard(q, hl){
   return `<button class="quote" type="button" data-open="${esc(q.b.id)}"><p>${hl ? highlight(q.text, hl) : esc(q.text)}</p>${quoteExtra(q, true)}
     <div class="src"><span class="book" style="--c:${coverColor(q.b.title)}"><i></i><span>${esc(q.b.title)} · ${esc(q.b.author)}</span></span>
-    <span class="num">${esc(fmtPos(q.page, q.b.format))}</span></div></button>`;
+    <span class="num">${esc(fmtPos(q.page, q.b.format))}${voices.has(q.id) ? `<span class="mv-mark">내 목소리</span>` : ""}</span></div></button>`;
 }
 
 function searchResults(){
@@ -1349,10 +1401,12 @@ function detailView(b){
   ${dates ? `<p class="dates num">${dates}</p>` : ""}
 
   <section class="block"><div class="block-head"><h3>길들인 문장${b.quotes.length ? `<span>${b.quotes.length}</span>` : ""}</h3>
-    <button class="btn sm soft" type="button" data-quickquote="${esc(b.id)}">${ICON_PEN}문장 길들이기</button></div>
+    <span class="mv-row">${b.quotes.length && LISTEN_OK() ? `<button class="btn sm line" type="button" data-listenbook>${ICON_PLAY}듣기</button>` : ""}
+    <button class="btn sm soft" type="button" data-quickquote="${esc(b.id)}">${ICON_PEN}문장 길들이기</button></span></div>
     ${b.quotes.length ? `<div class="list">${b.quotes.slice().reverse().map(q => `<div class="quote"><p><span class="ul">${esc(q.text)}</span></p>${quoteExtra(q)}<div class="src">
       <span class="num">${q.page ? esc(fmtPos(q.page, b.format)) + " · " : ""}${q.createdAt ? fmtDate(q.createdAt) : ""}</span>
-      <button class="del" type="button" data-delquote="${esc(q.id)}">지우기</button></div></div>`).join("")}</div>`
+      <span class="acts">${REC_OK || voices.has(q.id) ? `<button class="del" type="button" data-myvoice="${esc(q.id)}">${voices.has(q.id) ? "▶ 내 목소리" : "목소리 남기기"}</button>` : ""}
+      <button class="del" type="button" data-delquote="${esc(q.id)}">지우기</button></span></div></div>`).join("")}</div>`
       : `<p class="hint">읽다가 마음에 남은 문장을 옮겨 적어 보세요.</p>`}
   </section>
 
@@ -1402,6 +1456,7 @@ function openQuoteSheet(b){
     <div class="fox-ask"><span class="q">${titleIcon("nav-quotes", 18)}<span id="qq-whyq">${esc(foxQuestion())}</span>
       <button class="re" type="button" id="qq-reask">다른 질문</button></span>
       <textarea id="qq-why" rows="2" maxlength="500" placeholder="한 줄이면 충분해요 (안 써도 돼요)"></textarea></div>
+    ${REC_OK ? `<div class="my-voice" id="mv"></div>` : ""}
     <div class="qpage-row"><input id="qq-page" class="field num" type="text" inputmode="${POS_INPUT[b.format]?.mode || "numeric"}" placeholder="${POS_INPUT[b.format]?.ph || "쪽"}" maxlength="20">
       <button class="btn" type="submit" style="flex:1">저장</button></div>
     <button class="linkbtn muted" type="button" id="qq-close">닫기</button>
@@ -1412,7 +1467,223 @@ function openQuoteSheet(b){
   $("#qq-reask").onclick = () => { $("#qq-whyq").textContent = foxQuestion($("#qq-whyq").textContent); };
   setupOcr();
   setupVoice();
+  mvBox = REC_OK ? myVoiceBox($("#mv")) : null;
 }
+
+// ───────────────────────── 내 목소리로 남기기 (문장 녹음) ─────────────────────────
+// 길들인 문장을 내 목소리로 3분까지 녹음한다. 녹음은 폰 안(IndexedDB voices)에만 저장하고 서버로 보내지 않는다.
+// 받아쓰기와 달리 글자로 바꾸지 않으므로 구글·애플 서버도 거치지 않는다.
+const REC_OK = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+const REC_MAX = 180;
+const ICON_PLAY = svg('<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>', 18, 1.6);
+const ICON_PAUSE = svg('<path d="M8 5v14M16 5v14"/>', 18, 3);
+let recNow = null, mvBox = null;
+const fmtSec = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+function recMime(){
+  for(const t of ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4", "audio/webm"])
+    try { if(MediaRecorder.isTypeSupported(t)) return t; } catch {}
+  return "";
+}
+async function stopRecord(){ if(recNow) await recNow.stop(); }
+// 녹음 칸 하나: 녹음 → 멈추기 → 듣기·다시 녹음·지우기. box.blob이 지금 소리, box.dirty가 바뀜 여부
+function myVoiceBox(el, init){
+  const box = {blob: init ? init.blob : null, dur: init ? init.dur : 0, dirty: false};
+  let audio = null;
+  const stopPlay = () => { if(audio){ const a = audio; audio = null; a.pause(); URL.revokeObjectURL(a.src); } };
+  const draw = msg => {
+    el.innerHTML = box.blob
+      ? `<div class="mv-row"><button class="btn sm soft" type="button" data-mv="play">${audio ? ICON_PAUSE + "멈추기" : ICON_PLAY + "내 목소리 듣기"}</button>
+          <span class="hint num">${fmtSec(box.dur || 0)}</span><span style="flex:1"></span>
+          ${REC_OK ? `<button class="linkbtn muted" type="button" data-mv="rec">다시 녹음</button>` : ""}<button class="linkbtn muted" type="button" data-mv="del">지우기</button></div>`
+      : `<button class="btn line" type="button" data-mv="rec">${ICON_MIC}내 목소리로 남기기<small>3분까지</small></button>`;
+    if(msg) el.insertAdjacentHTML("beforeend", `<p class="hint">${msg}</p>`);
+  };
+  const start = async () => {
+    stopPlay(); stopDictation(); await stopRecord();
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true}}); }
+    catch(e){ return draw(e && e.name === "NotAllowedError" ? "마이크를 쓸 수 있게 허락해 주세요. (브라우저 주소창 옆 자물쇠 → 마이크)" : "마이크를 찾지 못했어요."); }
+    const mime = recMime();
+    let mr;
+    try { mr = new MediaRecorder(stream, {...(mime ? {mimeType: mime} : {}), audioBitsPerSecond: 48000}); }
+    catch { stream.getTracks().forEach(t => t.stop()); return draw("이 폰에서는 녹음을 시작하지 못했어요."); }
+    const chunks = [], t0 = Date.now();
+    let tick = 0, cap = 0;
+    mr.ondataavailable = e => { if(e.data && e.data.size) chunks.push(e.data); };
+    const done = new Promise(res => { mr.onstop = () => { stream.getTracks().forEach(t => t.stop()); clearInterval(tick); clearTimeout(cap); res(); }; });
+    const stop = async () => {
+      if(!recNow || recNow.mr !== mr) return;
+      recNow = null;
+      try { mr.stop(); } catch {}
+      await done;
+      const dur = Math.min(REC_MAX, (Date.now() - t0) / 1000);
+      const blob = new Blob(chunks, {type: mr.mimeType || mime || "audio/webm"});
+      if(blob.size && dur >= 1){ Object.assign(box, {blob, dur, dirty: true}); draw(); }
+      else draw("너무 짧아요. 다시 눌러 녹음해 주세요.");
+    };
+    recNow = {mr, stop};
+    mr.start(1000);
+    el.innerHTML = `<div class="mv-rec" role="status"><i></i><span class="num" id="mv-time">0:00 / 3:00</span><button class="btn sm" type="button" data-mv="stop">멈추기</button></div>
+      <p class="hint">문장을 천천히 읽어 주세요. 3분이 되면 저절로 멈춰요.</p>`;
+    tick = setInterval(() => { const x = el.querySelector("#mv-time"); if(x) x.textContent = `${fmtSec((Date.now() - t0) / 1000)} / 3:00`; }, 500);
+    cap = setTimeout(stop, REC_MAX * 1000);
+  };
+  el.onclick = e => {
+    const b = e.target.closest("[data-mv]"); if(!b) return;
+    const k = b.dataset.mv;
+    if(k === "rec") return start();
+    if(k === "stop") return stopRecord();
+    if(k === "del"){ stopPlay(); Object.assign(box, {blob: null, dur: 0, dirty: true}); return draw(); }
+    if(k === "play"){
+      if(audio){ stopPlay(); return draw(); }
+      audio = new Audio(URL.createObjectURL(box.blob));
+      audio.onended = () => { stopPlay(); draw(); };
+      audio.play().catch(() => { stopPlay(); draw("소리를 틀지 못했어요."); });
+      draw();
+    }
+  };
+  box.finish = async () => { await stopRecord(); stopPlay(); };
+  draw();
+  return box;
+}
+// 이미 길들인 문장에 목소리를 남기거나 바꾸는 창
+function openVoiceSheet(b, q){
+  const m = $("#modal");
+  m.innerHTML = `<form class="sheet" role="dialog" aria-modal="true" aria-label="내 목소리로 남기기" data-voiceform>
+    <h2>내 목소리로 남기기</h2>
+    <p class="hint" style="margin-top:-10px">${esc(b.title)}${q.page ? " · " + esc(fmtPos(q.page, b.format)) : ""}</p>
+    <div class="quote"><p><span class="ul">${esc(q.text)}</span></p></div>
+    <div class="my-voice" id="mv"></div>
+    <p class="hint">녹음은 이 폰 안에만 저장돼요. 서버로 보내지 않아요.</p>
+    <button class="btn wide" type="submit">저장</button>
+    <button class="linkbtn muted" type="button" id="vs-close">닫기</button>
+  </form>`;
+  m.hidden = false; m.dataset.book = b.id; m.dataset.quote = q.id;
+  mvBox = myVoiceBox($("#mv"), voices.get(q.id));
+  $("#vs-close").onclick = () => { stopVoice(); m.hidden = true; };
+}
+
+// ───────────────────────── 이어서 듣기 ─────────────────────────
+// 길들인 문장을 차례로 읽어 준다. 내 목소리가 있으면 내 목소리로, 없으면 폰에 들어 있는 읽어 주기(무료, 서버 없음)로.
+// 책이 바뀔 때마다 책 제목을 먼저 짧게 읽는다. 듣는 동안은 화면이 꺼지지 않게 해 둔다(지원하는 폰).
+const TTS_OK = "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
+const LISTEN_SPEEDS = [0.8, 1, 1.2];
+let listen = null, listenWake = null;
+const listenSpeed = () => { try { const v = +localStorage.getItem("bt_listen_speed"); return LISTEN_SPEEDS.includes(v) ? v : 1; } catch { return 1; } };
+const sleepMs = ms => new Promise(r => setTimeout(r, ms));
+function koVoice(){
+  try { const vs = speechSynthesis.getVoices(); return vs.find(v => /^ko/i.test(v.lang) && v.localService) || vs.find(v => /^ko/i.test(v.lang)) || null; }
+  catch { return null; }
+}
+// 긴 글은 문장마다 나눠 읽는다(크롬은 긴 글을 한 번에 읽다 멈추는 일이 있다)
+function speakText(L, text, token){
+  return new Promise(res => {
+    if(!TTS_OK) return res();
+    const parts = (String(text).match(/[^.!?。…\n]+[.!?。…」』”"']*/g) || [String(text)]).map(x => x.trim()).filter(Boolean);
+    let k = 0;
+    const next = () => {
+      if(listen !== L || L.token !== token || k >= parts.length) return res();
+      const u = new SpeechSynthesisUtterance(parts[k++]);
+      u.lang = "ko-KR"; const v = koVoice(); if(v) u.voice = v; u.rate = L.speed;
+      u.onend = next; u.onerror = next;
+      speechSynthesis.speak(u);
+    };
+    next();
+  });
+}
+function playBlob(L, blob, token){
+  return new Promise(res => {
+    const a = new Audio(URL.createObjectURL(blob));
+    a.playbackRate = L.speed; L.audio = a;
+    const end = () => { URL.revokeObjectURL(a.src); if(L.audio === a) L.audio = null; res(); };
+    a.onended = end; a.onerror = end;
+    a.onpause = () => { if(L.token !== token || listen !== L) end(); };
+    a.play().catch(end);
+  });
+}
+function haltListen(L){
+  L.token++;
+  try { if(TTS_OK) speechSynthesis.cancel(); } catch {}
+  if(L.audio){ const a = L.audio; L.audio = null; a.pause(); }
+}
+async function keepAwake(on){
+  try {
+    if(on && !listenWake && navigator.wakeLock) listenWake = await navigator.wakeLock.request("screen");
+    if(!on && listenWake){ const w = listenWake; listenWake = null; await w.release(); }
+  } catch { listenWake = null; }
+}
+function stopListen(){ if(!listen) return; const L = listen; listen = null; haltListen(L); keepAwake(false); }
+async function runListen(){
+  const L = listen; if(!L) return;
+  haltListen(L);
+  const token = L.token;
+  L.playing = true; L.ended = false; drawListen(); keepAwake(true);
+  while(listen === L && L.token === token && L.i < L.list.length){
+    const q = L.list[L.i];
+    drawListen();
+    if(L.i === L.from || L.list[L.i - 1].b.id !== q.b.id) await speakText(L, `${q.b.title}에서.`, token);
+    if(listen !== L || L.token !== token) return;
+    const v = voices.get(q.id);
+    if(v && v.blob) await playBlob(L, v.blob, token); else await speakText(L, q.text, token);
+    if(listen !== L || L.token !== token) return;
+    await sleepMs(900);
+    if(listen !== L || L.token !== token) return;
+    if(L.i + 1 >= L.list.length) break;
+    L.i++;
+  }
+  if(listen === L && L.token === token){ L.playing = false; L.ended = true; keepAwake(false); drawListen(); }
+}
+function drawListen(){
+  const L = listen, m = $("#modal"); if(!L || m.hidden) return;
+  const q = L.list[L.i], v = voices.get(q.id);
+  m.innerHTML = `<div class="sheet listen-sheet" role="dialog" aria-modal="true" aria-label="이어서 듣기">
+    <div class="ls-top"><span>이어서 듣기${L.title ? " · " + esc(L.title) : ""}</span><span class="num">${L.i + 1} / ${L.list.length}</span></div>
+    <p class="ls-q"><span class="ul">${esc(q.text)}</span></p>
+    <span class="ls-src">『${esc(q.b.title)}』 ${esc(q.b.author)}${q.page ? ` · ${esc(fmtPos(q.page, q.b.format))}` : ""}<br>
+      <span class="ls-who${v ? " me" : ""}">${v ? "내 목소리" : "읽어 주는 목소리"}</span></span>
+    <div class="ls-ctl">
+      <button type="button" id="ls-prev" aria-label="앞 문장"${L.i ? "" : " disabled"}>${svg('<path d="M6 5v14M19 5l-10 7 10 7z"/>', 20, 2)}</button>
+      <button type="button" class="big" id="ls-play" aria-label="${L.playing ? "멈추기" : "듣기"}">${L.playing ? svg('<path d="M8 5v14M16 5v14"/>', 26, 3.2) : svg('<path d="M8 5v14l11-7z" fill="currentColor"/>', 26, 1.6)}</button>
+      <button type="button" id="ls-next" aria-label="다음 문장"${L.i + 1 < L.list.length ? "" : " disabled"}>${svg('<path d="M18 5v14M5 5l10 7-10 7z"/>', 20, 2)}</button>
+    </div>
+    <div class="ls-speed">빠르기 ${LISTEN_SPEEDS.map(x => `<button type="button" data-lspeed="${x}" aria-pressed="${x === L.speed}">${x === 1 ? "보통" : x < 1 ? "천천히" : "빠르게"}</button>`).join("")}</div>
+    ${L.ended ? `<p class="hint">마지막 문장까지 들었어요.</p>` : `<p class="hint">듣는 동안 화면을 켜 두세요. 화면이 꺼지면 멈출 수 있어요.</p>`}
+    <button class="linkbtn muted" type="button" id="ls-close">닫기</button>
+  </div>`;
+  $("#ls-close").onclick = () => { stopListen(); m.hidden = true; };
+  $("#ls-play").onclick = () => {
+    if(L.playing){ haltListen(L); L.playing = false; keepAwake(false); drawListen(); }
+    else { if(L.ended){ L.i = 0; L.from = 0; } else L.from = L.i; runListen(); }
+  };
+  $("#ls-prev").onclick = () => { if(L.i > 0){ L.i--; L.from = L.i; runListen(); } };
+  $("#ls-next").onclick = () => { if(L.i + 1 < L.list.length){ L.i++; L.from = L.i; runListen(); } };
+  m.querySelectorAll("[data-lspeed]").forEach(b => b.onclick = () => {
+    L.speed = +b.dataset.lspeed;
+    try { localStorage.setItem("bt_listen_speed", String(L.speed)); } catch {}
+    if(L.playing){ L.from = L.i; runListen(); } else drawListen();
+  });
+}
+function openListen(list, title = ""){
+  if(!list.length) return;
+  if(!TTS_OK && !list.some(q => voices.has(q.id))) return toast("이 폰에서는 읽어 주기를 쓸 수 없어요");
+  stopVoice();
+  listen = {list, i: 0, from: 0, speed: listenSpeed(), token: 0, playing: false, ended: false, audio: null, title};
+  $("#modal").hidden = false;
+  waterRose();
+  runListen();
+}
+// 길들인 문장 화면에 보이는 순서 그대로
+function orderedQuotes(){
+  const all = allQuotes();
+  if(quoteSort === "book"){
+    const groups = new Map();
+    [...all].sort(byTime).reverse().forEach(q => { if(!groups.has(q.b.id)) groups.set(q.b.id, []); groups.get(q.b.id).push(q); });
+    return [...groups.values()].flatMap(qs => qs.sort((x, y) => posNum(x) - posNum(y) || byTime(x, y)));
+  }
+  const list = [...all].sort(byTime);
+  return quoteSort === "recent" ? list.reverse() : list;
+}
+const LISTEN_OK = () => TTS_OK || voices.size > 0;
 
 // ───────────────────────── 읽어서 받아쓰기 (음성 인식) ─────────────────────────
 // 폰 브라우저에 들어 있는 음성 인식(Web Speech API)을 쓴다. 무료, 키 없음.
@@ -1425,13 +1696,16 @@ let voiceRec = null;
 // "마침표", "줄 바꿈"처럼 말한 문장 부호를 기호로
 const spokenMarks = t => t.replace(/\s*마침표\s*/g, ". ").replace(/\s*쉼표\s*/g, ", ").replace(/\s*물음표\s*/g, "? ")
   .replace(/\s*느낌표\s*/g, "! ").replace(/\s*줄\s?바꿈\s*/g, "\n").replace(/ +$/, "");
-function stopVoice(){ if(voiceRec){ const r = voiceRec; voiceRec = null; try { r.stop(); } catch {} } }
+function stopDictation(){ if(voiceRec){ const r = voiceRec; voiceRec = null; try { r.stop(); } catch {} } }
+// 창을 닫거나 화면을 옮길 때: 받아쓰기·녹음·이어서 듣기를 모두 끈다
+function stopVoice(){ stopDictation(); stopRecord(); stopListen(); }
 function setupVoice(){
   const btn = $("#voice-btn"); if(!btn) return;
   const area = $("#voice-area"), msg = $("#voice-msg"), ta = $("#qq-text");
   const setOn = on => { btn.setAttribute("aria-pressed", on); btn.innerHTML = `${ICON_MIC}${on ? "멈추기" : "읽어서 받아쓰기"}`; area.classList.toggle("on", on); };
   btn.onclick = () => {
-    if(voiceRec){ stopVoice(); return; }
+    if(voiceRec){ stopDictation(); return; }
+    stopRecord();
     const rec = new SpeechRec();
     rec.lang = "ko-KR"; rec.interimResults = true; rec.continuous = true;
     const base = ta.value.trim() ? ta.value.replace(/\s+$/, "") + " " : "";
@@ -1440,7 +1714,7 @@ function setupVoice(){
     // 안드로이드 크롬은 앞 결과를 이어 붙인 '누적' 결과를 새 칸으로 또 보내서("세상에" → "세상에 가치" → …),
     // 그대로 이어 붙이면 같은 말이 겹쳐 나온다(형 폰에서 확인). 앞 결과로 시작하는 결과는 앞 것을 바꿔 치운다.
     rec.onresult = e => {
-      if($("#modal").hidden) return stopVoice();
+      if($("#modal").hidden) return stopDictation();
       const segs = [], bare = x => x.replace(/\s+/g, "");
       for(let i = 0; i < e.results.length; i++){
         const t = e.results[i][0].transcript.trim(); if(!t) continue;
@@ -1944,7 +2218,8 @@ function quotesView(){
   ${all.length ? `<div class="night-card" style="margin-bottom:14px"><span class="pic">${titleIcon("nav-quotes", 30)}</span>
       <span class="tx"><span class="tag">길들인 문장</span><b class="num">${nBooks}권에서 ${all.length}개</b>
       <p>길들인 문장은 나에게 하나뿐인 문장이 돼요. 읽다가 멈춘 자리를 모아 두었어요.</p>
-      <button class="btn sm" type="button" data-foxpick>${svg('<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6-5.3-3-5.3 3 1.2-6L3.4 9.3l6-.7z"/>', 15, 2)}여우야, 문장 하나 꺼내 줘</button></span></div>
+      <span class="nc-btns"><button class="btn sm" type="button" data-foxpick>${svg('<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6-5.3-3-5.3 3 1.2-6L3.4 9.3l6-.7z"/>', 15, 2)}여우야, 문장 하나 꺼내 줘</button>
+      ${LISTEN_OK() ? `<button class="btn sm" type="button" data-listenall>${ICON_PLAY}이어서 듣기</button>` : ""}</span></span></div>
     <div class="shelf-bar"><span class="num">${all.length}개</span>
       <select id="quote-sort" class="sort" aria-label="정렬">${QSORTS.map(([k, l]) => `<option value="${k}"${k === quoteSort ? " selected" : ""}>${l}</option>`).join("")}</select></div>
     ${body}`
@@ -2418,12 +2693,14 @@ function openGoalSheet(){
 // 그림은 무거워서 백업을 둘로 나눈다: 기록만(가벼움) / 그림까지
 const blobDataUrl = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
 function askBackup(){
-  if(!pictures.length) return exportBackup(false);
-  const mb = pictures.reduce((n, p) => n + (p.blob?.size || 0), 0) * 1.37 / 1048576;
+  if(!pictures.length && !voices.size) return exportBackup(false);
+  const mb = [...pictures, ...voices.values()].reduce((n, p) => n + (p.blob?.size || 0), 0) * 1.37 / 1048576;
+  const what = [pictures.length && `그림 ${pictures.length}장`, voices.size && `목소리 ${voices.size}개`].filter(Boolean).join("·");
+  const label = [pictures.length && "그림", voices.size && "목소리"].filter(Boolean).join("·");
   const m = $("#modal");
   m.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="백업 저장"><h2>무엇을 백업할까요?</h2>
-    <p class="hint">그림 ${pictures.length}장을 넣으면 파일이 약 ${mb < 0.1 ? "0.1" : mb.toFixed(1)}MB가 돼요. 카톡으로 보내기 어려우면 드라이브에 올려 주세요.</p>
-    <div class="two"><button class="btn ghost" type="button" id="bk-light">기록만</button><button class="btn" type="button" id="bk-full">그림까지</button></div>
+    <p class="hint">${what}${josa(what, "을", "를")} 넣으면 파일이 약 ${mb < 0.1 ? "0.1" : mb.toFixed(1)}MB가 돼요. 카톡으로 보내기 어려우면 드라이브에 올려 주세요.</p>
+    <div class="two"><button class="btn ghost" type="button" id="bk-light">기록만</button><button class="btn" type="button" id="bk-full">${label}까지</button></div>
     <button class="linkbtn muted" type="button" id="bk-close">닫기</button></div>`;
   m.hidden = false;
   $("#bk-close").onclick = () => m.hidden = true;
@@ -2434,13 +2711,23 @@ async function exportBackup(withPics){
   const head = {app: "BOOKTRACK", version: 1, exportedAt: nowIso(), books, goals: loadGoals()};
   const parts = [JSON.stringify(head, null, 2)];
   if(withPics){
-    toast("그림을 모으는 중이에요…");
+    toast("그림과 목소리를 모으는 중이에요…");
     // 큰 문자열 하나로 합치면 폰 메모리가 모자랄 수 있어 조각으로 이어 붙인다
     parts[0] = parts[0].replace(/\s*\}\s*$/, "") + ',\n  "pictures": [';
     let first = true;
     for(const p of pictures){
       try {
         const {blob, ...meta} = p;
+        parts.push((first ? "" : ",") + JSON.stringify({...meta, data: await blobDataUrl(blob)}));
+        first = false;
+      } catch(e){ console.error(e); }
+    }
+    // 문장 녹음(내 목소리)
+    parts.push('],\n  "voices": [');
+    first = true;
+    for(const v of voices.values()){
+      try {
+        const {blob, ...meta} = v;
         parts.push((first ? "" : ",") + JSON.stringify({...meta, data: await blobDataUrl(blob)}));
         first = false;
       } catch(e){ console.error(e); }
@@ -2498,8 +2785,18 @@ async function importBackup(file){
       if(await savePicture({id: String(raw.id), createdAt: String(raw.createdAt || ""), kind: raw.kind, blob, bookId: String(raw.bookId || ""), title: String(raw.title || "").slice(0, 60), page: String(raw.page || "").slice(0, 20)})) picAdded++;
     } catch(e){ console.error(e); }
   }
+  // 문장 녹음: 이 폰에 없는 것만, 소리 파일 형식만 받는다
+  let voiceAdded = 0;
+  if(Array.isArray(data.voices)) for(const raw of data.voices){
+    if(!raw || !raw.id || voices.has(String(raw.id)) || !/^data:audio\/(webm|ogg|mp4|mpeg|aac|x-m4a)(;[^,;]*)*;base64,/.test(raw.data || "")) continue;
+    try {
+      const blob = await (await fetch(raw.data)).blob();
+      await saveVoice({id: String(raw.id), bookId: String(raw.bookId || ""), blob, dur: Math.min(REC_MAX, +raw.dur || 0), createdAt: String(raw.createdAt || "")});
+      voiceAdded++;
+    } catch(e){ console.error(e); }
+  }
   render();
-  toast(`새 책 ${added}권, 고친 책 ${updated}권${picAdded ? `, 그림 ${picAdded}장` : ""}을 불러왔어요`);
+  toast(`새 책 ${added}권, 고친 책 ${updated}권${picAdded ? `, 그림 ${picAdded}장` : ""}${voiceAdded ? `, 목소리 ${voiceAdded}개` : ""}을 불러왔어요`);
 }
 
 // ───────────────────────── 버튼 처리 ─────────────────────────
@@ -2561,6 +2858,7 @@ document.addEventListener("click", e => {
   if(t.hasAttribute("data-goal")) return openGoalSheet();
   if(t.hasAttribute("data-story")) return openStory();
   if(t.hasAttribute("data-foxpick")) return openFoxPick();
+  if(t.hasAttribute("data-listenall")) return openListen(orderedQuotes(), "길들인 문장");
   if(t.hasAttribute("data-rose")) return openFoxPick();
   if(t.dataset.letter) return openLetterReply(t.dataset.letter);
   if(t.hasAttribute("data-import")) return $("#import-file").click();
@@ -2588,17 +2886,20 @@ document.addEventListener("click", e => {
     });
   }
   if(t.hasAttribute("data-share")) return openShare(cur);
+  if(t.hasAttribute("data-listenbook")) return openListen(cur.quotes.map(q => ({...q, b: cur})).sort((x, y) => posNum(x) - posNum(y) || byTime(x, y)), cur.title);
+  if(t.dataset.myvoice){ const q = cur.quotes.find(x => x.id === t.dataset.myvoice); if(q) openVoiceSheet(cur, q); return; }
   if(t.dataset.delquote){
     const id = t.dataset.delquote;
     return ask(`<span class="ask-pic">${PIC_SNAKE}</span>이 문장을 지울까요?<small>지운 문장은 되돌릴 수 없어요.</small>`, "지우기", () => {
-      cur.quotes = cur.quotes.filter(q => q.id !== id); saveBook(cur); render(); toast("문장을 지웠어요");
+      cur.quotes = cur.quotes.filter(q => q.id !== id); saveBook(cur); dropVoice(id); render(); toast("문장을 지웠어요");
     }, true);
   }
   if(t.hasAttribute("data-delbook")){
-    return ask(`<span class="ask-pic">${PIC_SNAKE}</span>『${esc(cur.title)}』${josa(cur.title, "을", "를")} 지울까요?<small>한번 떠난 책은 돌아오지 않아요. 느낌과 길들인 문장도 함께 지워져요. 그림 상자의 그림은 남아요.</small>`, "지우기", async () => {
+    return ask(`<span class="ask-pic">${PIC_SNAKE}</span>『${esc(cur.title)}』${josa(cur.title, "을", "를")} 지울까요?<small>한번 떠난 책은 돌아오지 않아요. 느낌과 길들인 문장(내 목소리 녹음 포함)도 함께 지워져요. 그림 상자의 그림은 남아요.</small>`, "지우기", async () => {
       books = books.filter(b => b !== cur);
       try { await dbDelete(cur.id); } catch(e){ console.error(e); }
       for(const p of pictures.filter(x => x.bookId === cur.id)){ p.bookId = ""; try { await picPut(p); } catch(e){ console.error(e); } }
+      for(const q of cur.quotes) await dropVoice(q.id);
       toast("책을 지웠어요"); goReplace("#/shelf/" + shelfFilter);
     }, true);
   }
@@ -2651,6 +2952,21 @@ document.addEventListener("submit", async e => {
     return lookupIsbn(v);
   }
 
+  // 이미 길들인 문장에 내 목소리 남기기
+  if(f.hasAttribute("data-voiceform")){
+    const m = $("#modal"), b = findBook(m.dataset.book), qid = m.dataset.quote, box = mvBox;
+    if(box) await box.finish();
+    stopVoice();
+    if(b && box && box.dirty){
+      try {
+        if(box.blob){ await saveVoice({id: qid, bookId: b.id, blob: box.blob, dur: box.dur, createdAt: nowIso()}); waterRose(); toast("내 목소리로 남겼어요"); }
+        else { await dropVoice(qid); toast("녹음을 지웠어요"); }
+      } catch(e){ console.error(e); toast("저장하지 못했어요"); }
+    }
+    m.hidden = true; render();
+    return;
+  }
+
   // 문장 편지: 지금의 생각 덧붙이기
   if(f.hasAttribute("data-letterform")){
     const m = $("#modal"), b = findBook(m.dataset.book); if(!b) return;
@@ -2665,13 +2981,16 @@ document.addEventListener("submit", async e => {
 
   // 밑줄 긋기 창
   if(f.hasAttribute("data-quickform")){
-    stopVoice();
     const b = findBook($("#modal").dataset.book); if(!b) return;
     const text = $("#qq-text").value.trim();
     if(!text){ $("#qq-text").focus(); toast("문장을 적어 주세요"); return; }
+    const box = mvBox; if(box) await box.finish();
+    stopVoice();
     const why = $("#qq-why").value.trim();
-    b.quotes.push({id: newId(), text, page: $("#qq-page").value.trim(), createdAt: nowIso(), ...(why ? {why, whyQ: $("#qq-whyq").textContent} : {})});
+    const qid = newId();
+    b.quotes.push({id: qid, text, page: $("#qq-page").value.trim(), createdAt: nowIso(), ...(why ? {why, whyQ: $("#qq-whyq").textContent} : {})});
     await saveBook(b); waterRose();
+    if(box && box.blob){ try { await saveVoice({id: qid, bookId: b.id, blob: box.blob, dur: box.dur, createdAt: nowIso()}); } catch(e){ console.error(e); toast("목소리를 저장하지 못했어요"); } }
     $("#modal").hidden = true; render(); celebrate("fox", "길들였어요", "이 문장은 이제 나에게 하나뿐인 문장이에요");
     return;
   }
@@ -2819,6 +3138,7 @@ function openStory(){
   try { books = (await dbAll()).map(normalizeBook).filter(Boolean); }
   catch(e){ console.error(e); toast("기록을 불러오지 못했어요"); }
   try { pictures = (await picAll()).filter(p => p && p.id && p.blob); } catch(e){ console.error(e); }
+  try { for(const v of await voiceStoreAll()) if(v && v.id && v.blob) voices.set(v.id, v); } catch(e){ console.error(e); }
   // 브라우저가 저장 공간을 마음대로 비우지 않게 요청
   if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   render(true);
