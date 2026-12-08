@@ -2097,7 +2097,7 @@ function loadZXing(){
 function scanView(){
   return `<div class="topbar"><button class="back" type="button" data-back aria-label="뒤로">${ICON_BACK}</button><h1>${titleIcon("nav-add", 24)}씨앗 심기</h1></div>
   ${waysBar("scan")}
-  <p class="page-sub" style="margin:-4px 0 12px">${PIC_ABACUS}상인의 주판처럼 빠르게, 바코드를 네모에 비춰 주세요</p>
+  <p class="page-sub" style="margin:-4px 0 12px;justify-content:center">${PIC_ABACUS}상인의 주판처럼 빠르게, 바코드를 네모에 비춰 주세요</p>
   <div class="scanner">${canCamera
     ? `<video id="scan-video" playsinline muted></video><div class="scan-frame"></div><div class="scan-msg" id="scan-msg">카메라를 켜는 중…</div>
        <div class="scan-help" id="scan-help" hidden><b>잘 안 읽히네요</b><span>숫자 13자리를 넣어 주세요</span>
