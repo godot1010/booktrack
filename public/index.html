@@ -1005,7 +1005,6 @@ function homeView(){
       <p>책 뒷면 바코드만 입력하면,<br>표지와 책 소개가 채워져요.</p>
       <button class="btn wide" type="button" data-go="#/scan">첫 책 등록하기</button>
       <a class="linkbtn howto-link" href="${HOWTO_URL}" target="_blank" rel="noopener"><svg class="yt-mini" viewBox="0 0 28 28" width="22" height="22" aria-hidden="true"><rect x="2" y="5" width="24" height="18" rx="6" fill="#e4574f"/><path d="M11.5 10v8l7-4z" fill="#fff"/></svg>처음이라면 사용법 영상 보기</a>
-      <button class="linkbtn muted" type="button" data-go="#/me">백업 파일이 있나요? 불러오기</button>
     </div>`;
 
   const reading = books.filter(b => b.status === "reading").sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
