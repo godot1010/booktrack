@@ -2240,7 +2240,8 @@ async function startScan(){
     if(!scanStream) return;
     if(Date.now() - started < 3500 || !video.videoWidth){ setTimeout(ocrTick, 400); return; }
     let w;
-    try { w = await getDigitWorker(); } catch { return; }
+    if(!said) msg("바코드 위 숫자 읽기를 준비하는 중…");
+    try { w = await getDigitWorker(); } catch { if(scanStream) msg("숫자 읽기 도구를 못 불러왔어요. 아래에 숫자를 넣어 주세요."); return; }
     if(!scanStream) return;
     if(!said){ said = true; msg("바코드 위 숫자도 함께 읽고 있어요"); }
     try {
