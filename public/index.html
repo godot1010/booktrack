@@ -1782,6 +1782,31 @@ function getOcrWorker(){
   return ocrWorkerP;
 }
 
+// 바코드 화면용 숫자 인식 도구(영어 자료, 숫자만 읽게). 문장용(한글) 도구와 따로 둔다
+let digitWorkerP = null;
+function getDigitWorker(){
+  if(!digitWorkerP) digitWorkerP = (async () => {
+    await loadScript(TESS_URL);
+    const w = await Tesseract.createWorker("eng", 1);
+    await w.setParameters({tessedit_char_whitelist: "0123456789-ISBN ", tessedit_pageseg_mode: "6"});
+    return w;
+  })().catch(e => { digitWorkerP = null; throw e; });
+  return digitWorkerP;
+}
+// 읽은 글자에서 ISBN-13 후보 찾기: 줄마다 숫자만 모아 978/979로 시작하는 13자리 중 검증 번호가 맞는 것
+function isbnFromText(text){
+  const found = new Set();
+  const lines = String(text).split("\n").concat([String(text)]);
+  for(const l of lines){
+    const d = l.replace(/\D/g, "");
+    for(let i = 0; i + 13 <= d.length; i++){
+      const c = d.slice(i, i + 13);
+      if(/^97[89]/.test(c) && isbn13ok(c)) found.add(c);
+    }
+  }
+  return [...found];
+}
+
 // 인식 결과 다듬기: 줄바꿈을 이어 붙이고, '행 복 은'처럼 글자마다 띄운 곳을 붙인다
 function cleanOcr(text){
   return String(text).split("\n").map(l => l.trim()).filter(Boolean).join(" ")
@@ -2203,6 +2228,39 @@ async function startScan(){
     scanTimer = setTimeout(tick, 120);
   };
   tick();
+
+  // 바코드를 3.5초 넘게 못 읽으면 바코드 위아래에 적힌 숫자(ISBN 978-…)를 글자로 읽어 본다 (2026-12-08, 형 A안)
+  // 폰 안에서만 읽고, 같은 번호가 두 번 읽혀야 받아들인다(검증 번호까지 맞아도 한 번은 우연일 수 있어서)
+  const started = Date.now();
+  setTimeout(() => { if(scanStream) getDigitWorker().catch(() => {}); }, 1200); // 미리 받아 두기
+  const ocrCanvas = document.createElement("canvas"), octx = ocrCanvas.getContext("2d", {willReadFrequently: true});
+  const seen = {};
+  let said = false;
+  const ocrTick = async () => {
+    if(!scanStream) return;
+    if(Date.now() - started < 3500 || !video.videoWidth){ setTimeout(ocrTick, 400); return; }
+    let w;
+    try { w = await getDigitWorker(); } catch { return; }
+    if(!scanStream) return;
+    if(!said){ said = true; msg("바코드 위 숫자도 함께 읽고 있어요"); }
+    try {
+      // 네모보다 위아래로 넉넉하게(숫자 줄이 네모 밖에 있을 수 있어서), 흑백으로 바꿔 키운다
+      const vw = video.videoWidth, vh = video.videoHeight, c = frameCrop() || {x: 0, y: vh * .3, w: vw, h: vh * .4};
+      const ex = c.h * .7, y = Math.max(0, c.y - ex), h = Math.min(vh - y, c.h + ex * 2);
+      const k = Math.min(2, 1400 / c.w);
+      ocrCanvas.width = Math.round(c.w * k); ocrCanvas.height = Math.round(h * k);
+      octx.filter = "grayscale(1) contrast(1.6)";
+      octx.drawImage(video, c.x, y, c.w, h, 0, 0, ocrCanvas.width, ocrCanvas.height);
+      const {data} = await w.recognize(ocrCanvas);
+      if(!scanStream) return;
+      for(const code of isbnFromText(data.text)){
+        seen[code] = (seen[code] || 0) + 1;
+        if(seen[code] >= 2){ navigator.vibrate?.(60); stopScan(); return lookupIsbn(code); }
+      }
+    } catch {}
+    setTimeout(ocrTick, 150);
+  };
+  ocrTick();
 }
 function stopScan(){
   clearTimeout(scanTimer); scanTimer = null;
