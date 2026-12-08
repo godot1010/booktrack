@@ -315,7 +315,7 @@ mark{background:var(--gold-soft);color:inherit;border-radius:3px;padding:0 1px}
 .form .opt{font-weight:400;color:var(--text-3)}
 .check{flex-direction:row!important;align-items:center;gap:8px!important;font-size:15px!important;color:var(--text)!important;font-weight:500!important}
 .check input{width:20px;height:20px;accent-color:var(--coral)}
-.ways{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:16px}
+.ways{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px}
 .way{border:1px solid var(--line-2);border-radius:14px;padding:12px 6px;text-align:center;font-size:14px;font-weight:700;color:var(--text-2);display:flex;flex-direction:column;align-items:center;gap:2px;background:none}
 .way small{font-size:12px;font-weight:400;color:var(--text-3)}
 .way.on{border-color:var(--coral);background:var(--coral-soft);color:var(--coral-ink)}
@@ -978,9 +978,9 @@ function render(animate){
     if(!b) return goReplace("#/shelf/" + shelfFilter);
     v.innerHTML = detailView(b);
   }
-  else if(r.name === "add") v.innerHTML = formView(null);
+  else if(r.name === "add"){ v.innerHTML = formView(null); if(matchMedia("(hover: hover)").matches) $("#f-title")?.focus(); }
   else if(r.name === "scan"){ v.innerHTML = scanView(); if(scanState.status === "idle") startScan(); }
-  else if(r.name === "lookup"){ v.innerHTML = lookupView(); if(!lookupQuery) $("#lookup-input").focus(); }
+  else if(r.name === "lookup") return goReplace("#/add");
   else if(r.name === "edit"){
     const b = findBook(r.arg);
     if(!b) return goReplace("#/shelf/" + shelfFilter);
@@ -2089,7 +2089,8 @@ function waysBar(cur){
   const way = (key, label, sub, hash) => cur === key
     ? `<div class="way on">${label}<small>${sub}</small></div>`
     : `<button class="way" type="button" data-go-replace="${hash}">${label}<small>${sub}</small></button>`;
-  return `<div class="ways">${way("scan", "바코드", "찍어서 등록", "#/scan")}${way("lookup", "제목 검색", "전자책·오디오북", "#/lookup")}${way("manual", "직접 입력", "못 찾을 때", "#/add")}</div>`;
+  // 2026-12-08 형 결정: '제목 검색'과 '직접 입력'을 하나로(직접 입력 칸이 제목으로 책을 찾아 주므로). 옛 #/lookup 주소는 #/add로 보냄
+  return `<div class="ways">${way("scan", "바코드", "찍어서 등록", "#/scan")}${way("manual", "제목으로 찾기", "전자책·오디오북도", "#/add")}</div>`;
 }
 
 // ───────────────────────── 바코드로 등록 ─────────────────────────
@@ -2159,7 +2160,7 @@ function scanResultBody(){
   if(s.status === "dup") return `<div class="found"><p>『${esc(s.book.title)}』${josa(s.book.title, "은", "는")} 이미 정원에 있어요.</p>
     <div class="two"><button class="btn ghost" type="button" data-scanagain>다른 책 찍기</button><button class="btn" type="button" data-open="${esc(s.book.id)}">책 보러 가기</button></div></div>`;
   if(s.status === "error") return `<div class="found">${oops(esc(s.message))}
-    <div class="two"><button class="btn ghost" type="button" data-scanagain>다시 찍기</button><button class="btn" type="button" data-manual-isbn>직접 입력하기</button></div></div>`;
+    <div class="two"><button class="btn ghost" type="button" data-scanagain>다시 찍기</button><button class="btn" type="button" data-manual-isbn>제목으로 찾기</button></div></div>`;
   if(s.status !== "found") return "";
   const b = s.book;
   return `<div class="found">
@@ -2351,12 +2352,12 @@ async function lookupIsbn(isbn, via = ""){
       scanState = {status: "found", isbn, via, book: {isbn, title: d.title, author: d.author || "", publisher: d.publisher || "", cover: d.cover || "",
         summary: d.summary || "", genre: genre || "기타", genreAuto: !!genre, authorBio: bio?.bio || "", authorBioUrl: bio?.url || ""}};
     } else if(r.status === 404){
-      scanState = {status: "error", isbn, via, message: "이 바코드로는 책 정보를 찾지 못했어요. 직접 입력해 주세요."};
+      scanState = {status: "error", isbn, via, message: "이 바코드로는 책 정보를 찾지 못했어요. 제목으로 찾아 주세요."};
     } else {
-      scanState = {status: "error", isbn, via, message: "책 정보를 불러오지 못했어요. 잠시 뒤 다시 해 보거나 직접 입력해 주세요."};
+      scanState = {status: "error", isbn, via, message: "책 정보를 불러오지 못했어요. 잠시 뒤 다시 해 보거나 제목으로 찾아 주세요."};
     }
   } catch {
-    scanState = {status: "error", isbn, via, message: "인터넷 연결을 확인해 주세요. 직접 입력할 수도 있어요."};
+    scanState = {status: "error", isbn, via, message: "인터넷 연결을 확인해 주세요."};
   }
   if(["scan", "lookup"].includes(parseRoute().name)) showScanResult();
 }
