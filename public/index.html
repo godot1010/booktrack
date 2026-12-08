@@ -348,6 +348,17 @@ mark{background:var(--gold-soft);color:inherit;border-radius:3px;padding:0 1px}
 .found h3{font-size:18px;font-weight:700;line-height:1.35;overflow-wrap:anywhere}
 .found .by{font-size:13.5px;color:var(--text-2)}
 .found .sum{font-size:14px;line-height:1.7;color:var(--text-2)}
+.read-banner{display:flex;gap:12px;align-items:center;background:var(--coral);color:var(--on-accent);border-radius:18px;padding:14px 16px;margin-top:4px;animation:rbIn .35s ease-out}
+.read-banner.bad{background:#e4574f;color:#fff}
+.read-banner .rb-ic{flex:none;width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.22);display:grid;place-items:center;font-weight:800;font-size:18px}
+.read-banner .t{display:flex;flex-direction:column;gap:2px;min-width:0}
+.read-banner b{font-size:16.5px}
+.read-banner .num{font-size:15px;letter-spacing:.5px;font-variant-numeric:tabular-nums}
+.read-banner .rb-sub{font-size:13px;opacity:.85}
+.read-banner .t{flex:1}
+.read-banner .rb-again{flex:none;border:1px solid currentColor;background:none;color:inherit;border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;font-weight:600;opacity:.9}
+@keyframes rbIn{from{transform:translateY(-8px);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion: reduce){.read-banner{animation:none}}
 .found .ok{font-size:12.5px;font-weight:700;color:var(--coral-ink)}
 .found .sub{font-size:12.5px;color:var(--text-3)}
 .genre-pick{display:flex;flex-wrap:wrap;gap:6px}
@@ -2110,7 +2121,20 @@ function isbnCells(digits){
   return html;
 }
 
+// 바코드·숫자를 읽으면 결과 맨 위에 "무엇을 읽었는지"를 크게 보여 준다 (2026-12-08, 형: "읽었어요"만으로는 부족)
+function fmtIsbn(d){ let i = 0; return ISBN_GROUPS.map(n => d.slice(i, i += n)).join("-"); }
+function readBanner(s){
+  if(!s.isbn || !s.via) return "";
+  const head = {barcode: "바코드를 읽었어요", digits: "바코드 숫자를 읽었어요", typed: "넣은 번호를 확인했어요"}[s.via] || "읽었어요";
+  const tail = s.status === "loading" ? "책 정보를 찾는 중…" : s.status === "found" ? "이 책이 맞나요?" : s.status === "dup" ? "이미 심은 책이에요" : "책을 찾지 못했어요";
+  return `<div class="read-banner${s.status === "error" ? " bad" : ""}" role="status"><span class="rb-ic" aria-hidden="true">${s.status === "error" ? "!" : "✓"}</span>
+    <span class="t"><b>${head}</b><span class="num">ISBN ${fmtIsbn(s.isbn)}</span><span class="rb-sub">${tail}</span></span>
+    ${s.status === "found" && parseRoute().name === "scan" ? `<button class="rb-again" type="button" data-scanagain>다시 찍기</button>` : ""}</div>`;
+}
 function scanResultView(){
+  return readBanner(scanState) + scanResultBody();
+}
+function scanResultBody(){
   const s = scanState;
   if(s.status === "loading") return waiting("scan");
   if(s.status === "dup") return `<div class="found"><p>『${esc(s.book.title)}』${josa(s.book.title, "은", "는")} 이미 정원에 있어요.</p>
@@ -2146,7 +2170,18 @@ async function fetchAuthorBio(author, title){
   } catch { return null; }
 }
 
-const showScanResult = () => { const el = $("#scan-result"); if(el) el.innerHTML = scanResultView(); };
+const showScanResult = () => {
+  const el = $("#scan-result"); if(!el) return;
+  el.innerHTML = scanResultView();
+  // 바코드 화면: 결과가 있는 동안은 카메라·숫자 칸을 접어서 결과가 바로 눈앞에 오게 한다 ('다시 찍기'를 누르면 다시 펼침)
+  const busy = scanState.status !== "idle";
+  if(parseRoute().name === "scan"){
+    for(const q of [".scanner", "[data-isbnform]"]){ const x = $(q); if(x) x.hidden = busy; }
+    if(busy) window.scrollTo({top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
+  } else if(busy){
+    el.scrollIntoView({block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
+  }
+};
 
 // 바코드 읽기를 잘 되게 하려고 (2026-10-09, 형이 "잘 안 찍힌다"):
 //  1) 높은 화질(1920×1080)로 받는다  2) 자동 초점을 계속 맞추고, 지원하면 1.5배 줌 → 조금 떨어져도 바코드가 크게 잡힌다
@@ -2223,7 +2258,7 @@ async function startScan(){
         values = (await detector.detect(canvas)).map(x => x.rawValue);
       }
       const code = values.find(v => /^97[89]\d{10}$/.test(v) && isbn13ok(v));
-      if(code){ navigator.vibrate?.(60); stopScan(); return lookupIsbn(code); }
+      if(code){ navigator.vibrate?.(60); stopScan(); return lookupIsbn(code, "barcode"); }
     } catch {}
     scanTimer = setTimeout(tick, 120);
   };
@@ -2256,7 +2291,7 @@ async function startScan(){
       if(!scanStream) return;
       for(const code of isbnFromText(data.text)){
         seen[code] = (seen[code] || 0) + 1;
-        if(seen[code] >= 2){ navigator.vibrate?.(60); stopScan(); return lookupIsbn(code); }
+        if(seen[code] >= 2){ navigator.vibrate?.(60); stopScan(); return lookupIsbn(code, "digits"); }
       }
     } catch {}
     setTimeout(ocrTick, 150);
@@ -2274,26 +2309,25 @@ function isbn13ok(s){
   return (10 - sum % 10) % 10 === +s[12];
 }
 
-async function lookupIsbn(isbn){
+async function lookupIsbn(isbn, via = ""){
   const dup = books.find(b => b.isbn && b.isbn.replace(/\D/g, "") === isbn);
-  if(dup){ scanState = {status: "dup", book: dup}; return showScanResult(); }
-  scanState = {status: "loading"}; showScanResult();
-  const msg = $("#scan-msg"); if(msg) msg.textContent = `${isbn} 읽었어요`;
+  if(dup){ scanState = {status: "dup", book: dup, isbn, via}; return showScanResult(); }
+  scanState = {status: "loading", isbn, via}; showScanResult();
   try {
     const r = await fetch(`/api/book?isbn=${isbn}`);
     const d = await r.json().catch(() => ({}));
     if(r.ok && d.title){
       const genre = GENRES.includes(d.genre) ? d.genre : "";
       const bio = await fetchAuthorBio(d.author, d.title);
-      scanState = {status: "found", book: {isbn, title: d.title, author: d.author || "", publisher: d.publisher || "", cover: d.cover || "",
+      scanState = {status: "found", isbn, via, book: {isbn, title: d.title, author: d.author || "", publisher: d.publisher || "", cover: d.cover || "",
         summary: d.summary || "", genre: genre || "기타", genreAuto: !!genre, authorBio: bio?.bio || "", authorBioUrl: bio?.url || ""}};
     } else if(r.status === 404){
-      scanState = {status: "error", isbn, message: "이 바코드로는 책 정보를 찾지 못했어요. 직접 입력해 주세요."};
+      scanState = {status: "error", isbn, via, message: "이 바코드로는 책 정보를 찾지 못했어요. 직접 입력해 주세요."};
     } else {
-      scanState = {status: "error", isbn, message: "책 정보를 불러오지 못했어요. 잠시 뒤 다시 해 보거나 직접 입력해 주세요."};
+      scanState = {status: "error", isbn, via, message: "책 정보를 불러오지 못했어요. 잠시 뒤 다시 해 보거나 직접 입력해 주세요."};
     }
   } catch {
-    scanState = {status: "error", isbn, message: "인터넷 연결을 확인해 주세요. 직접 입력할 수도 있어요."};
+    scanState = {status: "error", isbn, via, message: "인터넷 연결을 확인해 주세요. 직접 입력할 수도 있어요."};
   }
   if(["scan", "lookup"].includes(parseRoute().name)) showScanResult();
 }
@@ -3011,7 +3045,7 @@ document.addEventListener("click", e => {
     t.parentElement.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === t));
     return;
   }
-  if(t.hasAttribute("data-scanagain")){ scanState = {status: "idle"}; showScanResult(); return startScan(); }
+  if(t.hasAttribute("data-scanagain")){ scanState = {status: "idle"}; const ii = $("#isbn-input"); if(ii){ ii.value = ""; $("#isbn-cells").innerHTML = isbnCells(""); } showScanResult(); return startScan(); }
   if(t.hasAttribute("data-manual-isbn")){ draftIsbn = scanState.isbn || ""; return goReplace("#/add"); }
   if(t.hasAttribute("data-addfound") && scanState.status === "found"){
     const s = scanState.book;
@@ -3130,7 +3164,7 @@ document.addEventListener("submit", async e => {
     let v = $("#isbn-input").value.replace(/[^0-9Xx]/g, "").toUpperCase();
     if(!/^(\d{13}|\d{9}[\dX])$/.test(v) || (v.length === 13 && !isbn13ok(v))){ toast("숫자 13자리를 다시 확인해 주세요"); return; }
     stopScan(); $("#isbn-input").blur();
-    return lookupIsbn(v);
+    return lookupIsbn(v, "typed");
   }
 
   // 이미 길들인 문장에 내 목소리 남기기
