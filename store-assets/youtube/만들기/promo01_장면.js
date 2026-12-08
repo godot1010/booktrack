@@ -1,0 +1,21 @@
+  // 스토어용 가로 소개 영상: 폰 화면만 녹화(글은 합칠 때 옆에 붙임)
+  await p.evaluate(() => window.scrollTo(0, 0));
+  seg(0); await sleep(2500); await p.evaluate(() => window.scrollTo({ top: 420, behavior: 'smooth' })); await sleep(2600);
+  await p.evaluate(() => window.scrollTo({ top: 0, behavior: 'smooth' })); await fill(0);
+  seg(1); log.push(await hl('css:#nav-add', { scroll: false, up: true })); await sleep(900);
+  await tap('css:#nav-add'); await sleep(700); await tap('text:제목으로 찾기'); await sleep(400);
+  await p.locator('#f-title').pressSequentially('어린 왕자', { delay: 200 }); await sleep(2000);
+  log.push(await hl('css:[data-suggest="1"]', { scroll: false })); await sleep(900); await tap('css:[data-suggest="1"]'); await sleep(2200);
+  await p.evaluate(() => window.scrollTo({ top: 240, behavior: 'smooth' })); await fill(1);
+  seg(2); await p.evaluate(() => { location.hash = '#/book/d1'; }); await sleep(1300);
+  log.push(await hl('text:문장 길들이기', { block: 'center', up: true })); await sleep(1100); await tap('text:문장 길들이기'); await sleep(900);
+  await p.locator('#qq-text').click(); await p.locator('#qq-text').pressSequentially('먼 곳의 불빛은 늘 가까운 마음에서 켜진다.', { delay: 70 }); await sleep(300);
+  await p.locator('#qq-page').click(); await p.locator('#qq-page').pressSequentially('58', { delay: 150 });
+  await tap('css:.qpage-row .btn'); await sleep(2600); await fill(2);
+  seg(3); await tap('css:#nav-quotes'); await sleep(1300);
+  log.push(await hl('css:[data-foxpick]', { scroll: true })); await sleep(1500); await tap('css:[data-foxpick]'); await sleep(3200);
+  await tap('css:#fox-again'); await fill(3);
+  seg(4); await p.evaluate(() => { document.getElementById('modal').hidden = true; window.scrollTo(0, 0); }); await sleep(300);
+  await tap('css:#nav-me'); await sleep(1200);
+  await p.evaluate(() => document.querySelector('.starmap')?.scrollIntoView({ behavior: 'smooth', block: 'center' })); await fill(4);
+  seg(5); await p.evaluate(() => { location.hash = '#/home'; window.scrollTo(0, 0); }); await fill(5);

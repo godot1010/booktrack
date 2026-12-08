@@ -1,0 +1,47 @@
+<!doctype html><html><head><meta charset="utf-8">
+<!-- 스토어용 가로 소개 영상의 바탕·글 층 (Playwright로 1920x1080 PNG를 찍음). ?layer=bg|t0..t5|end -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:transparent;font-family:"Pretendard Variable",sans-serif}
+.bg{position:absolute;inset:0;background:radial-gradient(1200px 800px at 30% 40%,#2b3a72 0%,#1f2a55 45%,#141a33 100%)}
+.star{position:absolute;border-radius:50%;background:#f6c453}
+.frame{position:absolute;left:1204px;top:44px;width:572px;height:992px;border-radius:60px;background:#0b1024;box-shadow:0 0 0 3px #3a4a8a,0 30px 80px rgba(0,0,0,.45)}
+.logo{position:absolute;left:140px;top:84px;font-family:Jua;font-size:56px;color:#f6c453;letter-spacing:1px}
+.logo span{font-size:.56em;color:#fdf3dc}
+.txt{position:absolute;left:140px;top:0;bottom:0;width:980px;display:flex;flex-direction:column;justify-content:center;gap:28px}
+.h{font-family:Jua;font-size:92px;line-height:1.18;color:#fdf3dc}
+.h b{color:#f6c453;font-weight:400}
+.s{font-size:38px;color:#cfc8b4;font-weight:600}
+.end{position:absolute;inset:0;background:radial-gradient(1200px 800px at 50% 40%,#2b3a72 0%,#1f2a55 45%,#141a33 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;text-align:center}
+.end img{width:220px;height:220px;border-radius:48px;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+.end .big{font-family:Jua;font-size:120px;color:#f6c453;line-height:1}
+.end .big span{font-size:.56em;color:#fdf3dc}
+.end .t{font-family:Jua;font-size:54px;color:#fdf3dc}
+.end .s2{font-size:36px;color:#cfc8b4;font-weight:600}
+.end .play{margin-top:10px;font-size:40px;font-weight:800;color:#1f2a55;background:#f6c453;border-radius:999px;padding:16px 44px}
+</style></head><body><div id="root"></div>
+<script>
+const L = new URLSearchParams(location.search).get("layer");
+const T = {
+  t0: ['책과 <b>길들인 문장</b>', '독서 기록 앱 Book612'],
+  t1: ['제목만 넣으면<br><b>책 정보가 저절로</b>', '바코드 · 제목 검색 · 전자책 · 오디오북'],
+  t2: ['마음에 남은 문장을<br><b>길들여 두세요</b>', '쪽수와 함께, 사진·목소리로도'],
+  t3: ['언제든<br><b>다시 꺼내 보기</b>', '여우가 문장 하나를 골라 줘요'],
+  t4: ['다 읽은 책은<br><b>별이 되어요</b>', '나의 별 지도'],
+  t5: ['로그인 없이<br><b>기록은 내 폰 안에만</b>', '광고 없이, 무료로'],
+};
+const root = document.getElementById("root");
+if(L === "bg"){
+  let s = '<div class="bg"></div>';
+  let x = 7; const r = () => (x = (x * 9301 + 49297) % 233280) / 233280;
+  for(let i = 0; i < 90; i++){ const z = 1.5 + r() * 3.5; s += `<div class="star" style="left:${r()*1920}px;top:${r()*1080}px;width:${z}px;height:${z}px;opacity:${.25 + r()*.6}"></div>`; }
+  s += '<div class="frame"></div><div class="logo">B<span>ook</span>612</div>';
+  root.innerHTML = s;
+} else if(L === "end"){
+  root.innerHTML = `<div class="end"><img src="../../../public/icon-512.png" alt=""><div class="big">B<span>ook</span>612</div>
+    <div class="t">책과 길들인 문장</div><div class="s2">로그인 없이 · 기록은 내 폰 안에만</div><div class="play">Google Play에서 무료로 받기</div></div>`;
+} else if(T[L]){
+  root.innerHTML = `<div class="txt"><div class="h">${T[L][0]}</div><div class="s">${T[L][1]}</div></div>`;
+}
+</script></body></html>
