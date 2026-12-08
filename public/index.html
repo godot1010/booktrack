@@ -2465,7 +2465,7 @@ function formView(b){
   return `<div class="topbar"><button class="back" type="button" data-back aria-label="뒤로">${ICON_BACK}</button><h1>${isNew ? titleIcon("nav-add", 24) + "씨앗 심기" : "책 정보 수정"}</h1></div>
   ${isNew ? waysBar("manual") : ""}
   <form class="form" data-bookform>
-    <label>책 제목<input id="f-title" class="field" value="${esc(b.title)}" required autocomplete="off"${isNew ? ` placeholder="제목을 치면 책을 찾아 드려요"` : ""}></label>
+    <label>책 제목<input id="f-title" class="field" value="${esc(b.title)}" required autocomplete="off"${isNew ? ` placeholder="제목을 넣으면 책을 찾아 드려요"` : ""}></label>
     ${isNew ? `<div id="title-suggest" aria-live="polite"></div>` : ""}
     <label>지은이<input id="f-author" class="field" value="${esc(b.author)}" autocomplete="off"></label>
     <label>출판사<input id="f-publisher" class="field" value="${esc(b.publisher)}" autocomplete="off"></label>
