@@ -365,6 +365,17 @@ mark{background:var(--gold-soft);color:inherit;border-radius:3px;padding:0 1px}
 .read-banner .rb-again{flex:none;border:1px solid currentColor;background:none;color:inherit;border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;font-weight:600;opacity:.9}
 @keyframes rbIn{from{transform:translateY(-8px);opacity:0}to{transform:none;opacity:1}}
 @media (prefers-reduced-motion: reduce){.read-banner{animation:none}}
+#title-suggest:empty{display:none}
+.sg-note{font-size:13px;color:var(--text-3);margin:-4px 2px 0}
+.sg-list{display:flex;flex-direction:column;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:6px;margin-top:-6px;box-shadow:var(--shadow)}
+.sg-row{display:flex;gap:10px;align-items:center;text-align:left;background:none;border:0;border-radius:12px;padding:6px;font:inherit;color:inherit}
+.sg-row:active{background:var(--line)}
+.sg-row .t,.sg-picked .t{display:flex;flex-direction:column;gap:2px;min-width:0}
+.sg-row b{font-size:14.5px}
+.sg-row .by,.sg-picked .by{font-size:12.5px;color:var(--text-3)}
+.sg-close{background:none;border:0;color:var(--text-3);font:inherit;font-size:12.5px;padding:8px;text-decoration:underline}
+.sg-picked{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:8px 10px;margin-top:-6px}
+.sg-picked b{font-size:14px;color:var(--coral-ink)}
 .found .ok{font-size:12.5px;font-weight:700;color:var(--coral-ink)}
 .found .sub{font-size:12.5px;color:var(--text-3)}
 .genre-pick{display:flex;flex-wrap:wrap;gap:6px}
@@ -2398,13 +2409,64 @@ async function pickLookup(it){
 }
 
 // ───────────────────────── 책 등록 / 수정 ─────────────────────────
+// 직접 입력: 제목을 치면 잠깐 뒤 카카오 책 검색(/api/search)으로 비슷한 책 5권을 보여 주고,
+// 고르면 지은이·출판사·소개·표지를 채운다. ISBN이 있으면 종류(도서관 분류)와 작가 소개(위키백과)도 이어서 채운다 (2026-12-08 형 요청)
+let draftFill = {}, suggestTimer = null, suggestItems = [], suggestSeq = 0;
+function suggestTitle(q){
+  clearTimeout(suggestTimer);
+  q = q.trim();
+  const box = $("#title-suggest");
+  if(q.length < 2 || q === draftFill.title){ box.innerHTML = ""; return; }
+  suggestTimer = setTimeout(async () => {
+    const my = ++suggestSeq;
+    box.innerHTML = `<p class="sg-note">책을 찾는 중…</p>`;
+    let items = [];
+    try { const r = await fetch(`/api/search?q=${encodeURIComponent(q)}`); if(r.ok) items = (await r.json()).items || []; } catch {}
+    if(my !== suggestSeq || !$("#title-suggest")) return;   // 그사이 더 쳤으면 버림
+    suggestItems = items.slice(0, 5);
+    $("#title-suggest").innerHTML = suggestItems.length
+      ? `<div class="sg-list">${suggestItems.map((it, i) => `<button class="sg-row" type="button" data-suggest="${i}">${cover(it, "sm")}
+          <span class="t"><b>${esc(it.title)}</b><span class="by">${esc([it.author, it.publisher, it.year].filter(Boolean).join(" · "))}</span></span></button>`).join("")}
+          <button class="sg-close" type="button" data-suggest-close>목록 닫고 직접 쓰기</button></div>`
+      : `<p class="sg-note">찾은 책이 없어요. 그대로 직접 써 주세요.</p>`;
+  }, 450);
+}
+async function fillFromSuggest(it){
+  if(!it) return;
+  clearTimeout(suggestTimer); suggestSeq++;
+  const set = (id, v) => { const el = $(id); if(el && v) el.value = v; };
+  set("#f-title", it.title); set("#f-author", it.author); set("#f-publisher", it.publisher); set("#f-summary", it.summary);
+  const prevBio = draftFill.authorBio || "";   // 앞서 자동으로 채운 작가 소개는 다른 책을 고르면 바꿔도 됨
+  if(prevBio && $("#f-bio")?.value.trim() === prevBio) $("#f-bio").value = "";
+  draftFill = {title: it.title, isbn: (it.isbn || "").replace(/\D/g, ""), cover: it.cover || ""};
+  const box = $("#title-suggest");
+  box.innerHTML = `<div class="sg-picked">${cover(it, "sm")}<span class="t"><b>자동으로 채웠어요</b><span class="by" id="sg-more">종류·작가 소개도 찾는 중…</span></span></div>`;
+  const more = t => { const m = $("#sg-more"); if(m) m.textContent = t; };
+  const dup = books.find(b => (draftFill.isbn && b.isbn.replace(/\D/g, "") === draftFill.isbn) || titleKey(b.title) === titleKey(it.title));
+  if(dup) box.insertAdjacentHTML("beforeend", `<p class="sg-note" style="margin-top:6px;color:var(--coral-ink)">이 책은 이미 정원에 있어요. <button class="linkbtn" type="button" data-open="${esc(dup.id)}">책 보러 가기</button></p>`);
+  const got = [];
+  const jobs = [];
+  if(draftFill.isbn) jobs.push(fetch(`/api/book?isbn=${draftFill.isbn}`).then(r => r.ok ? r.json() : null).then(d => {
+    if(d && GENRES.includes(d.genre) && $("#f-genre")){ $("#f-genre").value = d.genre; got.push("종류"); }
+    if(d?.summary && !$("#f-summary")?.value) set("#f-summary", d.summary);
+  }).catch(() => {}));
+  jobs.push(fetchAuthorBio(it.author, it.title).then(bio => {
+    const el = $("#f-bio");
+    if(bio?.bio && el && !el.value.trim()){ el.value = bio.bio; draftFill.authorBio = bio.bio; draftFill.authorBioUrl = bio.url; got.push("작가 소개"); }
+  }));
+  await Promise.all(jobs);
+  more(got.length ? `${got.join("·")}까지 채웠어요. 고칠 곳은 고쳐 주세요` : "고칠 곳은 고쳐 주세요");
+}
+
 function formView(b){
   const isNew = !b;
+  if(isNew){ draftFill = {}; clearTimeout(suggestTimer); }
   b = b || {title: "", author: "", publisher: "", genre: "소설", summary: "", authorBio: "", status: "reading", rec: false};
   return `<div class="topbar"><button class="back" type="button" data-back aria-label="뒤로">${ICON_BACK}</button><h1>${isNew ? titleIcon("nav-add", 24) + "씨앗 심기" : "책 정보 수정"}</h1></div>
   ${isNew ? waysBar("manual") : ""}
   <form class="form" data-bookform>
-    <label>책 제목<input id="f-title" class="field" value="${esc(b.title)}" required autocomplete="off"></label>
+    <label>책 제목<input id="f-title" class="field" value="${esc(b.title)}" required autocomplete="off"${isNew ? ` placeholder="제목을 치면 책을 찾아 드려요"` : ""}></label>
+    ${isNew ? `<div id="title-suggest" aria-live="polite"></div>` : ""}
     <label>지은이<input id="f-author" class="field" value="${esc(b.author)}" autocomplete="off"></label>
     <label>출판사<input id="f-publisher" class="field" value="${esc(b.publisher)}" autocomplete="off"></label>
     <label>종류<select id="f-genre" class="field">${GENRES.map(g => `<option${g === b.genre ? " selected" : ""}>${g}</option>`).join("")}</select></label>
@@ -3063,6 +3125,8 @@ document.addEventListener("click", e => {
     t.parentElement.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === t));
     return;
   }
+  if(t.hasAttribute("data-suggest")){ return fillFromSuggest(suggestItems[+t.dataset.suggest]); }
+  if(t.hasAttribute("data-suggest-close")){ $("#title-suggest").innerHTML = ""; return; }
   if(t.hasAttribute("data-typeisbn")){ const i = $("#isbn-input"); i.scrollIntoView({block: "center", behavior: "smooth"}); i.focus(); return; }
   if(t.hasAttribute("data-scanagain")){ scanState = {status: "idle"}; const ii = $("#isbn-input"); if(ii){ ii.value = ""; $("#isbn-cells").innerHTML = isbnCells(""); } showScanResult(); return startScan(); }
   if(t.hasAttribute("data-manual-isbn")){ draftIsbn = scanState.isbn || ""; return goReplace("#/add"); }
@@ -3146,6 +3210,7 @@ document.addEventListener("input", e => {
   // 찾기: 글자를 칠 때마다 결과만 다시 그림 (입력 칸은 그대로 둠)
   if(e.target.id === "search-input"){ searchQuery = e.target.value; $("#results").innerHTML = searchResults(); return; }
   // ISBN 네모칸: 숫자만 남겨 13칸에 채우고, 13자리가 되면 검증해서 바로 찾는다
+  if(e.target.id === "f-title" && $("#title-suggest")){ suggestTitle(e.target.value); return; }
   if(e.target.id === "isbn-input"){
     const digits = e.target.value.replace(/\D/g, "").slice(0, 13);
     e.target.value = digits;
@@ -3244,9 +3309,11 @@ document.addEventListener("submit", async e => {
       toast("저장했어요"); history.back();
     } else {
       const st = pickedStatus(f); rememberFormat(fields.format);
-      const b = normalizeBook({...fields, id: newId(), isbn: draftIsbn, status: st, rec: $("#f-rec").checked,
+      const fill = draftFill.title === title ? draftFill : {};  // 고른 책과 제목이 그대로일 때만 표지를 씀
+      if(fill.authorBioUrl && fill.authorBio === fields.authorBio) fields.authorBioUrl = fill.authorBioUrl;
+      const b = normalizeBook({...fields, id: newId(), isbn: fill.isbn || draftIsbn, cover: fill.cover || "", status: st, rec: $("#f-rec").checked,
         ...newDates(st), quotes: [], createdAt: nowIso()});
-      draftIsbn = "";
+      draftIsbn = ""; draftFill = {};
       books.push(b); await saveBook(b);
       plantedScene(st); goReplace("#/book/" + encodeURIComponent(b.id));
     }
