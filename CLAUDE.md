@@ -373,6 +373,7 @@ booktrack-mockup.html      # 2단계 화면 시안 (배포 안 함)
 - **2026-12-08 플레이스토어 출시 확인**: 게시 개요에 검토 중인 변경사항 없음(최근 게시일 12-04), 스토어 페이지 https://play.google.com/store/apps/details?id=dev.pages.booktrack.twa 에 '설치' 단추로 뜸(개발자 godot, 3세 이상). 구글 메일은 안 옴.
 - **2026-12-08 사용법 쇼츠 1~8편 올림**(형 결정: 하루 한 편). 1편 바로 공개(youtube.com/shorts/IhfoTvyuO-s), 2~8편은 12/9~12/15 매일 오후 12:00(GMT+9) 공개 예약. 재생목록 '천천히 따라 하는 Book612 (사용법)'(오래된 순) 새로 만듦, 아동용 아님, AI 사용=예, 설명에 스토어 주소. 9편(사진 글자)은 줄 고르기 실제 배포 뒤 다시 찍기.
   유튜브 요령: 초록색 크롬(godot.book612) 확장이 따로 연결됨(list_connected_browsers에서 새 deviceId). '아동용 아님' 라디오는 ref 클릭이 안 먹어 JS `.click()`으로, 예약 시각은 목록에서 '오후 12:00' 항목을 JS로 고르고 시간대 '현지 시간(GMT+0900)'을 직접 골라야 함.
+  → 같은 날 형 결정으로 예약 취소, **2~8편도 바로 공개**(재생목록 순서가 1→8이 되게 2편부터 차례로). 재생목록 https://www.youtube.com/playlist?list=PLeUctlyeLxww
 ## 지금 상태와 다음 할 일 (2026-11-15, 새 대화 시작용)
 - **문의 메일은 godot.book612@gmail.com**(2026-11-15 형이 Book612 전용으로 새로 만듦. 앱 맨 아래·개인정보처리방침·스토어 등록정보에 반영, 실제 배포 완료).
   GitHub·Cloudflare·Play Console 계정 메일은 예전 것을 그대로 쓴다(사용자에게 안 보임).
