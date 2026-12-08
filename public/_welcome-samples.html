@@ -63,7 +63,7 @@ function fix(fr){
   }
 }
 const only = new URLSearchParams(location.search).get("v");
-if(only){ document.querySelectorAll(".f").forEach(f => { if(f.querySelector("iframe").dataset.v !== only) f.remove(); }); document.querySelector(".row").style.padding = "0"; document.querySelectorAll(".f b").forEach(b => b.remove()); document.querySelectorAll("iframe").forEach(f => { f.style.borderRadius = "0"; f.style.width = "100vw"; f.style.height = "100svh"; f.style.boxShadow = "none"; }); document.body.style.overflow = "hidden"; }
+if(only){ document.querySelectorAll(".f").forEach(f => { if(f.querySelector("iframe").dataset.v !== only) f.remove(); }); document.querySelector(".row").style.padding = "0"; document.querySelectorAll(".f b").forEach(b => b.remove()); document.querySelectorAll("iframe").forEach(f => { f.style.borderRadius = "0"; f.style.width = "100vw"; f.style.height = "100svh"; f.style.boxShadow = "none"; }); document.body.style.overflow = "hidden"; document.querySelector("body > p").remove(); }
 document.querySelectorAll("iframe").forEach(fr => {
   fr.addEventListener("load", () => { try { fr.contentWindow.localStorage.setItem("bt_story_seen", "1"); } catch {} fix(fr); });
   fr.src = "/#/home";
