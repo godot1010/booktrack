@@ -332,6 +332,12 @@ mark{background:var(--gold-soft);color:inherit;border-radius:3px;padding:0 1px}
 /* ISBN 네모 13칸 */
 .isbn-boxes{display:flex;flex-direction:column;gap:8px;margin-top:4px}
 .ib-label{font-size:13px;font-weight:600;color:var(--text-2)}
+.ib-label.nudge{color:var(--coral-ink);font-size:14.5px;font-weight:800}
+.scan-help{position:absolute;left:10px;right:10px;bottom:10px;background:rgba(20,26,51,.92);color:#fff;border-radius:16px;padding:12px 14px;display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px}
+.scan-help[hidden]{display:none}
+.scan-help b{font-size:15px;width:100%}
+.scan-help span{font-size:13px;opacity:.9;flex:1;min-width:150px}
+.scan-help .btn{flex:none;padding:8px 16px;font-size:14px;background:var(--star);color:#1f2a55}
 .ib{position:relative;display:flex;align-items:center;gap:6px;background:var(--soft);border-radius:14px;padding:12px 10px}
 .ib-isbn{font-size:11px;font-weight:800;color:var(--text-3);letter-spacing:.02em;flex:none}
 .ib .cells{flex:1;min-width:0;display:flex;align-items:center;gap:2px}
@@ -2094,6 +2100,8 @@ function scanView(){
   <p class="page-sub" style="margin:-4px 0 12px">${PIC_ABACUS}상인의 주판처럼 빠르게 채워 드려요. 바코드를 네모 안에 비춰 주세요.</p>
   <div class="scanner">${canCamera
     ? `<video id="scan-video" playsinline muted></video><div class="scan-frame"></div><div class="scan-msg" id="scan-msg">카메라를 켜는 중…</div>
+       <div class="scan-help" id="scan-help" hidden><b>잘 안 읽히네요</b><span>바코드 아래 숫자 13자리를 넣어 주세요</span>
+         <button class="btn" type="button" data-typeisbn>숫자 넣기</button></div>
        <button class="torch" id="scan-torch" type="button" aria-pressed="false" aria-label="플래시" hidden>${svg('<path d="M13 3 6 13h5l-1 8 7-10h-5z"/>', 20)}</button>`
     : `<div class="scan-off">이 브라우저에서는 카메라를 쓸 수 없어요.<br>바코드 아래 숫자 13자리를 넣어 주세요.</div>`}</div>
   <form class="isbn-boxes" data-isbnform>
@@ -2188,6 +2196,7 @@ const showScanResult = () => {
 //  3) 화면의 네모 부분만 잘라 키워서 읽고, 세 번에 한 번은 화면 전체도 읽는다  4) 지원하면 플래시 버튼
 async function startScan(){
   if(!canCamera || scanStream) return;
+  const help = $("#scan-help"); if(help) help.hidden = true; $(".ib-label")?.classList.remove("nudge");
   const msg = t => { const m = $("#scan-msg"); if(m) m.textContent = t; };
   try {
     scanStream = await navigator.mediaDevices.getUserMedia({
@@ -2297,6 +2306,15 @@ async function startScan(){
     setTimeout(ocrTick, 150);
   };
   ocrTick();
+
+  // 8초가 지나도 못 읽으면 숫자를 넣으라고 크게 안내한다 (2026-12-08, 형 제안). 카메라는 계속 읽는다
+  const myStream = scanStream;
+  setTimeout(() => {
+    if(scanStream !== myStream || scanState.status !== "idle" || parseRoute().name !== "scan") return;
+    const h = $("#scan-help"); if(h) h.hidden = false;
+    $(".ib-label")?.classList.add("nudge");
+    msg("");
+  }, 8000);
 }
 function stopScan(){
   clearTimeout(scanTimer); scanTimer = null;
@@ -3045,6 +3063,7 @@ document.addEventListener("click", e => {
     t.parentElement.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === t));
     return;
   }
+  if(t.hasAttribute("data-typeisbn")){ const i = $("#isbn-input"); i.scrollIntoView({block: "center", behavior: "smooth"}); i.focus(); return; }
   if(t.hasAttribute("data-scanagain")){ scanState = {status: "idle"}; const ii = $("#isbn-input"); if(ii){ ii.value = ""; $("#isbn-cells").innerHTML = isbnCells(""); } showScanResult(); return startScan(); }
   if(t.hasAttribute("data-manual-isbn")){ draftIsbn = scanState.isbn || ""; return goReplace("#/add"); }
   if(t.hasAttribute("data-addfound") && scanState.status === "found"){
