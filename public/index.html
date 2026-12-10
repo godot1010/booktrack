@@ -570,6 +570,13 @@ nav.bottom .nv:active svg{transform:scale(.9)}
 .fox-q{font-size:19px;line-height:1.7;font-weight:600;letter-spacing:-0.02em;overflow-wrap:anywhere}
 .fox-q .ul{background-image:linear-gradient(transparent 62%,rgba(246,196,83,.35) 62% 92%,transparent 92%)}
 .fox-src{font-size:13px;color:rgba(253,243,220,.72);line-height:1.6}
+.fox-send{display:flex;align-items:center;justify-content:center;gap:6px;margin:0 auto 10px;color:#f6c453!important;font-size:14px}
+.share-links{display:flex;justify-content:center;gap:18px}
+.fox-send svg{width:16px;height:16px}
+.qs-wrap{display:flex;justify-content:center;margin:4px 0 12px}
+.qs-wrap canvas{width:min(100%,280px);height:auto;border-radius:14px;box-shadow:0 6px 20px rgba(20,26,51,.28)}
+.qs-opts{display:flex;flex-direction:column;gap:8px;margin:0 0 14px;font-size:14.5px}
+.qs-opts label{display:flex;align-items:center;gap:8px}
 .fox-sheet .btn.ghost{background:rgba(255,255,255,.12);color:#fdf3dc}
 .fox-sheet .btn:not(.ghost){background:#f6c453;color:#1f2a55}
 .spark{position:absolute;color:#f6c453;font-size:14px;opacity:0}
@@ -1450,6 +1457,7 @@ function detailView(b){
     ${b.quotes.length ? `<div class="list">${b.quotes.slice().reverse().map(q => `<div class="quote"><p><span class="ul">${esc(q.text)}</span></p>${quoteExtra(q)}<div class="src">
       <span class="num">${q.page ? esc(fmtPos(q.page, b.format)) + " · " : ""}${q.createdAt ? fmtDate(q.createdAt) : ""}</span>
       <span class="acts">${REC_OK || voices.has(q.id) ? `<button class="del" type="button" data-myvoice="${esc(q.id)}">${voices.has(q.id) ? "▶ 내 목소리" : "목소리 남기기"}</button>` : ""}
+      <button class="del" type="button" data-sendquote="${esc(q.id)}">보내기</button>
       <button class="del" type="button" data-delquote="${esc(q.id)}">지우기</button></span></div></div>`).join("")}</div>`
       : `<p class="hint">읽다가 마음에 남은 문장을 옮겨 적어 보세요.</p>`}
   </section>
@@ -2724,10 +2732,12 @@ function openFoxPick(){
       ${q.why ? `<span class="fox-why">그때 나는 이렇게 답했어요<br>“${esc(q.why)}”</span>` : ""}
       <span class="fox-src">『${esc(q.b.title)}』 ${esc(q.b.author)}${q.page ? ` · ${esc(fmtPos(q.page, q.b.format))}` : ""}${q.createdAt ? `<br>${fmtDate(q.createdAt)}에 길들인 문장` : ""}</span>
     </div>
+    <button class="linkbtn fox-send" type="button" id="fox-send">${ICON_SHARE}이 문장 친구에게 보내기</button>
     <div class="two"><button class="btn ghost" type="button" id="fox-again">${all.length > 1 ? "다른 문장" : "닫기"}</button><button class="btn" type="button" id="fox-open">책 보러 가기</button></div>
   </div>`;
   m.hidden = false;
   $("#fox-again").onclick = () => all.length > 1 ? openFoxPick() : (m.hidden = true, render());
+  $("#fox-send").onclick = () => openQuoteShare(q.b, q);
   $("#fox-open").onclick = () => { m.hidden = true; go("#/book/" + encodeURIComponent(q.b.id)); };
   setTimeout(() => { const c = $(".rose-card"); if(c) c.outerHTML = roseCard(); }, 0);
 }
@@ -2790,14 +2800,24 @@ function openShare(b){
         <label><input type="radio" name="share-q" value=""> 보내지 않기</label>
         ${b.quotes.map((q, i) => `<label><input type="radio" name="share-q" value="${esc(q.id)}" ${i === b.quotes.length - 1 ? "checked" : ""}><span class="qtext">${esc(q.text)}</span></label>`).join("")}` : ""}
     </div>
-    <div class="two"><button class="btn ghost" type="button" id="share-copy">링크 복사</button><button class="btn" type="button" id="share-go">공유하기</button></div>
-    <button class="linkbtn muted" type="button" id="share-close">닫기</button>
+    <div class="two"><button class="btn ghost" type="button" id="share-go">링크로 보내기</button><button class="btn" type="button" id="share-img">사진으로 보내기</button></div>
+    <p class="hint" style="text-align:center;font-size:12.5px;margin:8px 0 0">사진은 카톡 대화창에 카드가 바로 보여요. 링크는 눌러야 열려요.</p>
+    <div class="share-links"><button class="linkbtn muted" type="button" id="share-copy">링크 복사</button><button class="linkbtn muted" type="button" id="share-close">닫기</button></div>
   </div>`;
   m.hidden = false;
   const update = () => { $("#share-preview").innerHTML = shareCardHtml(shareData()); };
   m.querySelectorAll("input").forEach(i => i.addEventListener(i.id === "share-to" ? "input" : "change", update));
   update();
   $("#share-close").onclick = () => m.hidden = true;
+  // 표지 사진은 우리 서버 통로(/api/cover)로 받아야 카드 그림에 넣을 수 있다. 못 받으면 그린 표지로.
+  let coverImg = null;
+  if(b.cover){ const im = new Image(); im.onload = () => coverImg = im; im.src = "/api/cover?u=" + encodeURIComponent(b.cover); }
+  $("#share-img").onclick = async () => {
+    const c = document.createElement("canvas"); c.width = 1080; c.height = 1350;
+    try { await Promise.all([document.fonts.load(`600 36px "Pretendard Variable"`, b.title), document.fonts.load("52px Jua", "어린 시절의 Book612")]); } catch {}
+    drawBookCard(c, shareData(), coverImg);
+    sendCardImage(c, `Book612-${b.title.slice(0, 20).replace(/[\\/:*?"<>|]/g, "")}.png`, () => m.hidden = true);
+  };
   $("#share-copy").onclick = async () => {
     const url = shareUrl(shareData());
     try { await navigator.clipboard.writeText(url); toast("링크를 복사했어요. 카톡에 붙여 넣으면 돼요"); }
@@ -2811,6 +2831,222 @@ function openShare(b){
       catch(e){ if(e.name !== "AbortError") toast("공유하지 못했어요. 링크 복사를 써 주세요"); }
     } else $("#share-copy").click();
   };
+}
+
+// ───────────────────────── 문장 한 장 보내기 ─────────────────────────
+// 길들인 문장 하나를 밤하늘 카드 그림(1080×1350)으로 그려, 폰 공유 창(카톡 등)에 사진으로 보낸다.
+// 그림은 폰 안에서만 만들고 서버로 보내지 않는다. 사진 보내기를 못 하는 폰은 그림을 내려받게 한다.
+let qsBook = null, qsQuote = null;
+function openQuoteShare(b, q){
+  qsBook = b; qsQuote = q;
+  const m = $("#modal");
+  m.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="문장 보내기">
+    <h2 style="display:flex;align-items:center;gap:8px">${PIC_LETTER}문장 한 장 보내기</h2>
+    <p class="hint" style="margin-top:-8px">길들인 문장을 카드 한 장으로 만들어 친구에게 보내요.</p>
+    <label class="share-to">받는 친구 이름 <span class="opt">(안 써도 돼요)</span>
+      <input id="qs-to" class="field" maxlength="12" placeholder="예: 민지" autocomplete="off"></label>
+    <div class="qs-wrap"><canvas id="qs-canvas" width="1080" height="1350" aria-label="보낼 문장 카드"></canvas></div>
+    ${q.why ? `<div class="qs-opts"><label><input id="qs-why" type="checkbox"> 여우의 질문에 쓴 내 답도 넣기</label></div>` : ""}
+    <div class="two"><button class="btn ghost" type="button" id="qs-text">글로 보내기</button><button class="btn" type="button" id="qs-img">사진으로 보내기</button></div>
+    <button class="linkbtn muted" type="button" id="qs-close">닫기</button>
+  </div>`;
+  m.hidden = false;
+  const redraw = () => drawQuoteCard($("#qs-canvas"), qsOpts());
+  $("#qs-to").addEventListener("input", redraw);
+  $("#qs-why")?.addEventListener("change", redraw);
+  redraw();
+  // 글꼴을 받은 뒤 한 번 더 그린다(처음엔 글꼴이 아직 없을 수 있음)
+  Promise.all([document.fonts.load('600 60px "Pretendard Variable"', q.text), document.fonts.load('48px Jua', "Book612 어린 시절의")])
+    .then(redraw).catch(() => {});
+  $("#qs-close").onclick = () => m.hidden = true;
+  $("#qs-text").onclick = async () => {
+    const o = qsOpts();
+    const text = `${o.to ? `어린 시절의 ${o.to}에게\n\n` : ""}“${q.text}”\n\n『${b.title}』${b.author ? " " + b.author : ""}${o.pos ? " · " + o.pos : ""}${o.why ? `\n\n그때 나는 이렇게 생각했어요.\n${q.why}` : ""}\n\nBook612에 길들여 둔 문장이에요.`;
+    if(navigator.share){
+      try { await navigator.share({text}); m.hidden = true; return; }
+      catch(e){ if(e.name === "AbortError") return; }
+    }
+    try { await navigator.clipboard.writeText(text); toast("글을 복사했어요. 카톡에 붙여 넣으면 돼요"); }
+    catch { prompt("이 글을 복사해 주세요", text); }
+  };
+  $("#qs-img").onclick = () => sendCardImage($("#qs-canvas"), `Book612-문장-${new Date().toISOString().slice(0, 10)}.png`, () => m.hidden = true);
+
+}
+
+function qsOpts(){
+  return {to: ($("#qs-to")?.value || "").trim().slice(0, 12), why: $("#qs-why")?.checked ? qsQuote.why : "",
+    pos: qsQuote.page ? fmtPos(qsQuote.page, qsBook.format) : ""};
+}
+
+// 글을 주어진 폭에 맞춰 줄로 나눈다(낱말 단위, 너무 긴 낱말은 글자 단위)
+function wrapText(ctx, text, maxW){
+  const lines = [];
+  for(const para of String(text).split(/\n/)){
+    let line = "";
+    for(const word of para.split(/\s+/).filter(Boolean)){
+      const tryLine = line ? line + " " + word : word;
+      if(ctx.measureText(tryLine).width <= maxW){ line = tryLine; continue; }
+      if(line) lines.push(line);
+      line = "";
+      for(const ch of word){
+        if(ctx.measureText(line + ch).width > maxW && line){ lines.push(line); line = ""; }
+        line += ch;
+      }
+    }
+    lines.push(line);
+  }
+  return lines;
+}
+
+function drawQuoteCard(c, o){
+  const ctx = c.getContext("2d"), W = c.width, H = c.height, q = qsQuote, b = qsBook, FONT = CARD_FONT;
+  cardSky(ctx, W, H, q.text);
+  // 위: 헌사 또는 작은 이름표
+  ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+  let top = 150;
+  if(o.to){ ctx.font = `54px Jua,${FONT}`; ctx.fillStyle = "#f6c453"; ctx.fillText(`어린 시절의 ${o.to}에게`, W / 2, top); top += 40; }
+  else { ctx.font = `600 32px ${FONT}`; ctx.fillStyle = "rgba(253,243,220,.6)"; ctx.fillText("길들인 문장", W / 2, top - 20); }
+  const bottomTop = H - 300;
+  // 문장: 들어갈 때까지 글자를 줄인다
+  const maxW = W - 200, boxTop = top + 110, boxH = bottomTop - boxTop - (o.why ? 170 : 40);
+  let size = 64, lines, lh;
+  for(; size >= 32; size -= 2){
+    ctx.font = `600 ${size}px ${FONT}`; lh = size * 1.55;
+    lines = wrapText(ctx, q.text, maxW);
+    if(lines.length * lh <= boxH) break;
+  }
+  if(lines.length * lh > boxH) lines = clampLines(lines, Math.max(1, Math.floor(boxH / lh)));
+  ctx.font = `bold 150px Georgia,"Times New Roman",serif`; ctx.fillStyle = "rgba(246,196,83,.85)"; ctx.fillText("“", W / 2, boxTop + 30);
+  let y = boxTop + 40 + Math.max(0, (boxH - lines.length * lh) / 2);
+  ctx.font = `600 ${size}px ${FONT}`;
+  for(const ln of lines){
+    const w = ctx.measureText(ln).width;
+    ctx.fillStyle = "rgba(246,196,83,.75)"; ctx.fillRect(W / 2 - w / 2, y + size * .22, w, 4);
+    ctx.fillStyle = "#fdf3dc"; ctx.fillText(ln, W / 2, y);
+    y += lh;
+  }
+  if(o.why){
+    ctx.font = `500 30px ${FONT}`; ctx.fillStyle = "rgba(253,243,220,.72)";
+    let wy = y + 30;
+    for(const ln of clampLines(wrapText(ctx, `그때 나는 — ${o.why}`, maxW - 60), 3)){ ctx.fillText(ln, W / 2, wy); wy += 44; }
+  }
+  // 책 이름
+  ctx.fillStyle = "rgba(253,243,220,.35)"; ctx.fillRect(W / 2 - 40, bottomTop, 80, 3);
+  ctx.font = `700 38px ${FONT}`; ctx.fillStyle = "#fdf3dc";
+  let by = bottomTop + 70;
+  for(const ln of clampLines(wrapText(ctx, `『${b.title}』`, maxW), 2)){ ctx.fillText(ln, W / 2, by); by += 50; }
+  ctx.font = `500 30px ${FONT}`; ctx.fillStyle = "rgba(253,243,220,.7)";
+  ctx.fillText([b.author, o.pos].filter(Boolean).join(" · "), W / 2, by);
+  cardLogo(ctx, W, H);
+}
+// 두 카드가 같이 쓰는 밤하늘 바탕과 로고 글자
+const CARD_FONT = '"Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif';
+function cardSky(ctx, W, H, seedText){
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#2b3a72"); g.addColorStop(1, "#141a33");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  // 별: 글마다 같은 자리에 흩뿌림
+  let seed = [...String(seedText)].reduce((s, ch) => (s * 31 + ch.charCodeAt(0)) >>> 0, 7) || 7;
+  const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+  for(let i = 0; i < 70; i++){
+    const x = rnd() * W, y = rnd() * H, r = rnd() < .12 ? 3.2 : 1 + rnd() * 1.6;
+    ctx.globalAlpha = .35 + rnd() * .55; ctx.fillStyle = rnd() < .3 ? "#f6c453" : "#fdf3dc";
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+function cardLogo(ctx, W, H){
+  // B와 612는 금색, ook는 작게
+  ctx.textAlign = "left";
+  const parts = [["B", 50, "#f6c453"], ["ook", 30, "rgba(253,243,220,.8)"], ["612", 50, "#f6c453"]];
+  const widths = parts.map(([t, s]) => (ctx.font = `${s}px Jua,${CARD_FONT}`, ctx.measureText(t).width));
+  let lx = W / 2 - widths.reduce((a, v) => a + v, 0) / 2;
+  parts.forEach(([t, s, col], i) => { ctx.font = `${s}px Jua,${CARD_FONT}`; ctx.fillStyle = col; ctx.fillText(t, lx, H - 70); lx += widths[i]; });
+  ctx.textAlign = "center";
+}
+// 줄 수를 넘으면 마지막 줄 끝을 '…'로
+function clampLines(lines, n){
+  if(lines.length <= n) return lines;
+  const out = lines.slice(0, n); out[n - 1] = out[n - 1].replace(/.{0,2}$/, "…"); return out;
+}
+function roundRect(ctx, x, y, w, h, r){ ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
+
+// 책 카드 그림(1080×1350): 헌사 → 표지 → 제목·지은이 → 느낌 → 함께 보낸 문장 → 로고
+function drawBookCard(c, d, coverImg){
+  const ctx = c.getContext("2d"), W = c.width, H = c.height, maxW = W - 180;
+  cardSky(ctx, W, H, d.t + (d.q || ""));
+  ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+  let y = 120;
+  ctx.font = `52px Jua,${CARD_FONT}`; ctx.fillStyle = "#f6c453"; ctx.fillText(`어린 시절의 ${d.w || "친구"}에게`, W / 2, y);
+  y += 40;
+  // 표지: 사진이 있으면 사진, 없으면 그린 표지
+  const cw = 300, ch = 436, cx = W / 2 - cw / 2;
+  ctx.save(); ctx.shadowColor = "rgba(0,0,0,.45)"; ctx.shadowBlur = 30; ctx.shadowOffsetY = 12;
+  roundRect(ctx, cx, y, cw, ch, 14); ctx.fillStyle = coverColor(d.t); ctx.fill(); ctx.restore();
+  if(coverImg){
+    ctx.save(); roundRect(ctx, cx, y, cw, ch, 14); ctx.clip();
+    const s = Math.max(cw / coverImg.width, ch / coverImg.height), iw = coverImg.width * s, ih = coverImg.height * s;
+    ctx.drawImage(coverImg, cx + (cw - iw) / 2, y + (ch - ih) / 2, iw, ih); ctx.restore();
+  } else {
+    ctx.fillStyle = "rgba(255,255,255,.18)"; ctx.fillRect(cx + 18, y, 8, ch);
+    ctx.font = `700 34px ${CARD_FONT}`; ctx.fillStyle = "#fff";
+    let ty = y + 90; for(const ln of clampLines(wrapText(ctx, d.t, cw - 60), 4)){ ctx.fillText(ln, W / 2 + 8, ty); ty += 46; }
+    ctx.font = `500 24px ${CARD_FONT}`; ctx.fillStyle = "rgba(255,255,255,.8)"; ctx.fillText(clampLines(wrapText(ctx, d.a || "", cw - 60), 1)[0] || "", W / 2 + 8, y + ch - 36);
+  }
+  if(d.r){ // 추천 리본
+    ctx.font = `700 26px ${CARD_FONT}`; const rw = ctx.measureText("이 책을 추천해요").width + 40;
+    roundRect(ctx, W / 2 - rw / 2, y + ch - 22, rw, 46, 23); ctx.fillStyle = "#e4574f"; ctx.fill();
+    ctx.fillStyle = "#fff"; ctx.fillText("이 책을 추천해요", W / 2, y + ch + 10);
+  }
+  y += ch + (d.r ? 90 : 70);
+  // 제목·지은이·상태
+  ctx.font = `700 48px ${CARD_FONT}`; ctx.fillStyle = "#fdf3dc";
+  for(const ln of clampLines(wrapText(ctx, d.t, maxW), 2)){ ctx.fillText(ln, W / 2, y); y += 60; }
+  ctx.font = `500 30px ${CARD_FONT}`; ctx.fillStyle = "rgba(253,243,220,.72)";
+  const by = [d.a, d.p].filter(Boolean).join(" · ");
+  if(by){ ctx.fillText(clampLines(wrapText(ctx, by, maxW), 1)[0], W / 2, y); y += 46; }
+  ctx.fillStyle = "#f6c453"; ctx.fillText(["지금 읽고 있어요", "다 읽었어요", "읽고 싶은 책이에요"][d.s || 0], W / 2, y); y += 30;
+  // 느낌과 문장은 남은 자리 안에서
+  const bottom = H - 150;
+  const blocks = [];
+  if(d.f) blocks.push({font: `500 31px ${CARD_FONT}`, lh: 46, text: d.f, color: "rgba(253,243,220,.88)", ul: false});
+  if(d.q) blocks.push({font: `600 36px ${CARD_FONT}`, lh: 54, text: `“${d.q}”`, color: "#fdf3dc", ul: true, pos: d.qp});
+  if(blocks.length){
+    const room = bottom - y - 50 * blocks.length;
+    blocks.forEach(b => { ctx.font = b.font; b.lines = wrapText(ctx, b.text, maxW - 40); });
+    // 자리가 모자라면 긴 쪽부터 줄인다
+    const need = () => blocks.reduce((s, b) => s + b.lines.length * b.lh + (b.pos ? 40 : 0), 0);
+    while(need() > room){
+      const big = blocks.reduce((a, b) => (b.lines.length > a.lines.length ? b : a));
+      if(big.lines.length <= 1) break;
+      big.lines = clampLines(big.lines, big.lines.length - 1);
+    }
+    y += Math.max(30, (room - need()) / 3);
+    for(const b of blocks){
+      y += 40; ctx.font = b.font;
+      for(const ln of b.lines){
+        if(b.ul){ const w = ctx.measureText(ln).width; ctx.fillStyle = "rgba(246,196,83,.75)"; ctx.fillRect(W / 2 - w / 2, y + 9, w, 3); }
+        ctx.fillStyle = b.color; ctx.fillText(ln, W / 2, y); y += b.lh;
+      }
+      if(b.pos){ ctx.font = `500 26px ${CARD_FONT}`; ctx.fillStyle = "rgba(253,243,220,.55)"; ctx.fillText(b.pos, W / 2, y); y += 40; }
+    }
+  }
+  cardLogo(ctx, W, H);
+}
+
+// 그린 카드를 사진으로 보낸다. 사진 보내기를 못 하는 폰·컴퓨터는 내려받는다.
+function sendCardImage(c, name, done){
+  c.toBlob(async blob => {
+    if(!blob) return toast("카드를 만들지 못했어요");
+    const file = new File([blob], name, {type: "image/png"});
+    if(navigator.canShare && navigator.canShare({files: [file]})){
+      try { await navigator.share({files: [file]}); done && done(); return; }
+      catch(e){ if(e.name === "AbortError") return; }
+    }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast("카드 그림을 저장했어요. 카톡에서 사진으로 보내 주세요");
+  }, "image/png");
 }
 
 // 공유할 내용 (짧은 이름으로 담아 주소를 줄인다). s: 0 읽는 중, 1 다 읽음, 2 읽고 싶은, w: 받는 친구 이름(헌사)
@@ -3186,6 +3422,7 @@ document.addEventListener("click", e => {
   }
   if(t.hasAttribute("data-share")) return openShare(cur);
   if(t.hasAttribute("data-listenbook")) return openListen(cur.quotes.map(q => ({...q, b: cur})).sort((x, y) => posNum(x) - posNum(y) || byTime(x, y)), cur.title);
+  if(t.dataset.sendquote){ const q = cur.quotes.find(x => x.id === t.dataset.sendquote); if(q) openQuoteShare(cur, q); return; }
   if(t.dataset.myvoice){ const q = cur.quotes.find(x => x.id === t.dataset.myvoice); if(q) openVoiceSheet(cur, q); return; }
   if(t.dataset.delquote){
     const id = t.dataset.delquote;
