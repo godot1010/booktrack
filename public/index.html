@@ -2811,7 +2811,7 @@ function openShare(b){
   $("#share-close").onclick = () => m.hidden = true;
   // 표지 사진은 우리 서버 통로(/api/cover)로 받아야 카드 그림에 넣을 수 있다. 못 받으면 그린 표지로.
   let coverImg = null;
-  if(b.cover){ const im = new Image(); im.onload = () => coverImg = im; im.src = "/api/cover?u=" + encodeURIComponent(b.cover); }
+  if(b.cover){ const im = new Image(); im.onload = () => coverImg = im; im.src = "/api/cover?u=" + encodeURIComponent(bigCover(b.cover)); }
   $("#share-img").onclick = async () => {
     const c = document.createElement("canvas"); c.width = 1080; c.height = 1350;
     try { await Promise.all([document.fonts.load(`600 36px "Pretendard Variable"`, b.title), document.fonts.load("52px Jua", "어린 시절의 Book612")]); } catch {}
@@ -2938,6 +2938,11 @@ function drawQuoteCard(c, o){
   ctx.font = `500 30px ${FONT}`; ctx.fillStyle = "rgba(253,243,220,.7)";
   ctx.fillText([b.author, o.pos].filter(Boolean).join(" · "), W / 2, by);
   cardLogo(ctx, W, H);
+}
+// 카카오 표지는 작은 썸네일(120×174)이라 카드에서 흐려서, 주소 안의 원본(fname)을 쓴다
+function bigCover(u){
+  try { const f = new URL(u).searchParams.get("fname"); if(f && /^https?:\/\/[^/]*daumcdn\.net\//.test(f)) return f; } catch {}
+  return u;
 }
 // 두 카드가 같이 쓰는 밤하늘 바탕과 로고 글자
 const CARD_FONT = '"Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif';
