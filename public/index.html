@@ -2228,16 +2228,20 @@ function scanResultBody(){
   </div>`;
 }
 
-// 작가 소개: 위키백과에서 찾는다(/api/author). 못 찾거나 4초 넘게 걸리면 빈칸으로 둔다.
+// 책 정보 서버 주소: 한국어판은 카카오(/api/book, /api/search), 영어판은 Google Books·Open Library(/api/en-book)
+const bookApi = isbn => LANG === "ko" ? `/api/book?isbn=${isbn}` : `/api/en-book?isbn=${isbn}`;
+const searchApi = q => LANG === "ko" ? `/api/search?q=${encodeURIComponent(q)}` : `/api/en-book?q=${encodeURIComponent(q)}`;
+
+// 작가 소개: 위키백과에서 찾는다(/api/author, 영어판은 영어 위키백과). 못 찾거나 4초 넘게 걸리면 빈칸으로 둔다.
 async function fetchAuthorBio(author, title){
   if(!author) return null;
   try {
     const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 4000);
-    const r = await fetch(`/api/author?name=${encodeURIComponent(author)}&title=${encodeURIComponent(title || "")}`, {signal: ctl.signal});
+    const r = await fetch(`/api/author?name=${encodeURIComponent(author)}&title=${encodeURIComponent(title || "")}${LANG === "ko" ? "" : "&lang=" + LANG}`, {signal: ctl.signal});
     clearTimeout(t);
     if(!r.ok) return null;
     const d = await r.json();
-    return d.bio ? {bio: d.bio, url: /^https:\/\/ko\.(m\.)?wikipedia\.org\//.test(d.url || "") ? d.url : ""} : null;
+    return d.bio ? {bio: d.bio, url: /^https:\/\/(ko|en)\.(m\.)?wikipedia\.org\//.test(d.url || "") ? d.url : ""} : null;
   } catch { return null; }
 }
 
@@ -2395,7 +2399,7 @@ async function lookupIsbn(isbn, via = ""){
   if(dup){ scanState = {status: "dup", book: dup, isbn, via}; return showScanResult(); }
   scanState = {status: "loading", isbn, via}; showScanResult();
   try {
-    const r = await fetch(`/api/book?isbn=${isbn}`);
+    const r = await fetch(bookApi(isbn));
     const d = await r.json().catch(() => ({}));
     if(r.ok && d.title){
       const genre = GENRES.includes(d.genre) ? d.genre : "";
@@ -2441,7 +2445,7 @@ async function runLookup(q){
   lookupQuery = q; lookupStatus = "loading"; lookupItems = null; scanState = {status: "idle"};
   const list = $("#lookup-list"); if(list) list.innerHTML = lookupListHtml(); showScanResult();
   try {
-    const r = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
+    const r = await fetch(searchApi(q));
     if(!r.ok) throw 0;
     lookupItems = (await r.json()).items || []; lookupStatus = "ok";
   } catch { lookupStatus = "error"; }
@@ -2473,7 +2477,7 @@ function suggestTitle(q){
     const my = ++suggestSeq;
     box.innerHTML = `<p class="sg-note">${tr("책을 찾는 중…")}</p>`;
     let items = [];
-    try { const r = await fetch(`/api/search?q=${encodeURIComponent(q)}`); if(r.ok) items = (await r.json()).items || []; } catch {}
+    try { const r = await fetch(searchApi(q)); if(r.ok) items = (await r.json()).items || []; } catch {}
     if(my !== suggestSeq || !$("#title-suggest")) return;   // 그사이 더 쳤으면 버림
     suggestItems = items.slice(0, 5);
     $("#title-suggest").innerHTML = suggestItems.length
@@ -2497,9 +2501,11 @@ async function fillFromSuggest(it){
   const dup = books.find(b => (draftFill.isbn && b.isbn.replace(/\D/g, "") === draftFill.isbn) || titleKey(b.title) === titleKey(it.title));
   if(dup) box.insertAdjacentHTML("beforeend", `<p class="sg-note" style="margin-top:6px;color:var(--coral-ink)">${tr("이 책은 이미 정원에 있어요.")} <button class="linkbtn" type="button" data-open="${esc(dup.id)}">${tr("책 보러 가기")}</button></p>`);
   const got = [];
+  // 영어판 검색 결과에는 종류가 함께 와요
+  if(GENRES.includes(it.genre) && $("#f-genre")){ $("#f-genre").value = it.genre; got.push(tr("종류")); }
   const jobs = [];
-  if(draftFill.isbn) jobs.push(fetch(`/api/book?isbn=${draftFill.isbn}`).then(r => r.ok ? r.json() : null).then(d => {
-    if(d && GENRES.includes(d.genre) && $("#f-genre")){ $("#f-genre").value = d.genre; got.push(tr("종류")); }
+  if(draftFill.isbn) jobs.push(fetch(bookApi(draftFill.isbn)).then(r => r.ok ? r.json() : null).then(d => {
+    if(d && GENRES.includes(d.genre) && $("#f-genre") && !got.includes(tr("종류"))){ $("#f-genre").value = d.genre; got.push(tr("종류")); }
     if(d?.summary && !$("#f-summary")?.value) set("#f-summary", d.summary);
   }).catch(() => {}));
   jobs.push(fetchAuthorBio(it.author, it.title).then(bio => {
@@ -3335,7 +3341,7 @@ function normalizeBook(x){
     status: ["want", "reading", "done"].includes(x.status) ? x.status : "reading", rec: !!x.rec,
     startedAt: x.startedAt || "", finishedAt: x.finishedAt || "",
     summary: String(x.summary || ""), authorBio: String(x.authorBio || ""),
-    authorBioUrl: /^https:\/\/ko\.(m\.)?wikipedia\.org\//.test(x.authorBioUrl || "") ? String(x.authorBioUrl) : "", feeling: String(x.feeling || ""),
+    authorBioUrl: /^https:\/\/(ko|en)\.(m\.)?wikipedia\.org\//.test(x.authorBioUrl || "") ? String(x.authorBioUrl) : "", feeling: String(x.feeling || ""),
     quotes: Array.isArray(x.quotes) ? x.quotes.filter(q => q && q.text).map(q => ({id: String(q.id || newId()), text: String(q.text), page: q.page ? String(q.page) : "", createdAt: q.createdAt || "",
       ...(q.why ? {why: String(q.why).slice(0, 500), whyQ: String(q.whyQ || "").slice(0, 60)} : {}),
       ...(Array.isArray(q.notes) && q.notes.some(n => n && n.text) ? {notes: q.notes.filter(n => n && n.text).map(n => ({text: String(n.text).slice(0, 1000), at: n.at || ""}))} : {})})) : [],
