@@ -2507,6 +2507,7 @@ async function fillFromSuggest(it){
   if(draftFill.isbn) jobs.push(fetch(bookApi(draftFill.isbn)).then(r => r.ok ? r.json() : null).then(d => {
     if(d && GENRES.includes(d.genre) && $("#f-genre") && !got.includes(tr("종류"))){ $("#f-genre").value = d.genre; got.push(tr("종류")); }
     if(d?.summary && !$("#f-summary")?.value) set("#f-summary", d.summary);
+    if(d?.publisher && !$("#f-publisher")?.value) set("#f-publisher", d.publisher);
   }).catch(() => {}));
   jobs.push(fetchAuthorBio(it.author, it.title).then(bio => {
     const el = $("#f-bio");
