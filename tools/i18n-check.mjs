@@ -5,14 +5,16 @@ import fs from "node:fs";
 import vm from "node:vm";
 const html = fs.readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
 const keys = new Set();
-for(const m of html.matchAll(/\btr\("((?:[^"\\]|\\.)*)"/g)) keys.add(JSON.parse('"' + m[1] + '"'));
+const body = html.split("\n").filter(l => !/^\s*\/\//.test(l)).join("\n"); // 주석 줄은 빼고
+for(const m of body.matchAll(/\btr\("((?:[^"\\]|\\.)*)"/g)) keys.add(JSON.parse('"' + m[1] + '"'));
 const box = { window: {} };
 vm.runInNewContext(fs.readFileSync(new URL("../public/i18n/en.js", import.meta.url), "utf8"), box);
 const en = box.window.BT_I18N_EN || {};
 const dynamic = new Set(Object.keys(box.window.BT_I18N_EN_DYNAMIC || {}));
 const missing = [...keys].filter(k => !(k in en));
 const unused = Object.keys(en).filter(k => !keys.has(k) && !dynamic.has(k));
-const holes = Object.entries(en).filter(([k, v]) => (k.match(/\{\w+\}/g) || []).sort().join() !== (v.match(/\{\w+\}/g) || []).sort().join()).map(([k]) => k);
+// 번역에 원문에 없는 {자리}가 있으면 문제(영어는 조사 {j} 같은 자리를 안 써도 됨)
+const holes = Object.entries(en).filter(([k, v]) => (v.match(/\{\w+\}/g) || []).some(h => !k.includes(h))).map(([k]) => k);
 if(process.argv.includes("--missing")){ console.log(JSON.stringify(missing, null, 1)); process.exit(0); }
 console.log(`원문 ${keys.size}개 · 번역 ${Object.keys(en).length}개 · 빠짐 ${missing.length} · 안 씀 ${unused.length} · {자리} 안 맞음 ${holes.length}`);
 if(unused.length) console.log("안 씀:", unused.slice(0, 20));
