@@ -478,4 +478,7 @@ booktrack-mockup.html      # 2단계 화면 시안 (배포 안 함)
   Google Books는 키 없이 쓰는 공용 한도가 늘 차 있어(429) **지금은 Open Library로만 찾아짐** — 형이 `GOOGLE_BOOKS_KEY`를 Cloudflare에 넣으면 Google을 씀.
   Open Library: 목록은 영어권 판 ISBN(978-0·978-1) 먼저, 출판사는 비우고 ISBN으로 찾을 때 채움, 책 소개는 판→작품 description. 분류는 한국어 종류 값으로 바꿔 저장.
   작가 소개 `/api/author?lang=en`(영어 위키백과, 작가 낱말 영어로). 표지 허용: books.google.com·covers.openlibrary.org(·archive.org). 서비스 워커 v18.
-  남은 것: 글자 인식·받아쓰기·읽어 주기 영어, 공유 화면(s.html)·개인정보처리방침·manifest 영어, 폰 언어 자동·🌐 단추(형 확인 뒤), 영어 스토어 등록정보.
+  **글자 인식·받아쓰기·읽어 주기 영어**(같은 날): tesseract 자료 `eng`(줄 끝 하이픈 낱말 붙임), 받아쓰기·읽어 주기 `SPEECH_LANG` en-US(목소리는 en으로 시작하는 폰 목소리),
+  받아쓰기에서 "period·comma·question mark·new line"을 기호로(`spokenMarksEn`). 받아쓰기 오류 안내를 끝날 때 덮지 않는 판단을 한국어 글자 대신 `hardErr`로. 서비스 워커 v19.
+  시험: 영어 쪽 그림에서 줄 4개 찾고 넣기, 하이픈 붙임 확인. **실제 영어 받아쓰기·읽어 주기 목소리는 폰에서 확인할 것.**
+  남은 것: 공유 화면(s.html)·개인정보처리방침·manifest 영어, 폰 언어 자동·🌐 단추(형 확인 뒤), 영어 스토어 등록정보.

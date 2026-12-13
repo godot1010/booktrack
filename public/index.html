@@ -22,7 +22,7 @@
   var L = "ko";
   try { var q = new URLSearchParams(location.search).get("lang"); if(q === "en") L = q; } catch(e){}
   window.BT_LANG = L;
-  if(L !== "ko") document.write('<script src="/i18n/' + L + '.js?v=3"><\/script>');
+  if(L !== "ko") document.write('<script src="/i18n/' + L + '.js?v=4"><\/script>');
 })();
 </script>
 <style>
@@ -1666,8 +1666,11 @@ const LISTEN_SPEEDS = [0.8, 1, 1.2];
 let listen = null, listenWake = null;
 const listenSpeed = () => { try { const v = +localStorage.getItem("bt_listen_speed"); return LISTEN_SPEEDS.includes(v) ? v : 1; } catch { return 1; } };
 const sleepMs = ms => new Promise(r => setTimeout(r, ms));
+// 앱 언어에 맞는 목소리(한국어판 ko, 영어판 en). 폰 안에 든 목소리를 먼저 고른다
+const SPEECH_LANG = LANG === "ko" ? "ko-KR" : "en-US";
 function koVoice(){
-  try { const vs = speechSynthesis.getVoices(); return vs.find(v => /^ko/i.test(v.lang) && v.localService) || vs.find(v => /^ko/i.test(v.lang)) || null; }
+  try { const vs = speechSynthesis.getVoices(), re = new RegExp("^" + LANG, "i");
+    return vs.find(v => re.test(v.lang) && v.localService) || vs.find(v => re.test(v.lang)) || null; }
   catch { return null; }
 }
 // 긴 글은 문장마다 나눠 읽는다(크롬은 긴 글을 한 번에 읽다 멈추는 일이 있다)
@@ -1679,7 +1682,7 @@ function speakText(L, text, token){
     const next = () => {
       if(listen !== L || L.token !== token || k >= parts.length) return res();
       const u = new SpeechSynthesisUtterance(parts[k++]);
-      u.lang = "ko-KR"; const v = koVoice(); if(v) u.voice = v; u.rate = L.speed;
+      u.lang = SPEECH_LANG; const v = koVoice(); if(v) u.voice = v; u.rate = L.speed;
       u.onend = next; u.onerror = next;
       speechSynthesis.speak(u);
     };
@@ -1789,8 +1792,13 @@ const VOICE_OK = !!SpeechRec;
 const ICON_MIC = svg('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>', 18);
 let voiceRec = null;
 // "마침표", "줄 바꿈"처럼 말한 문장 부호를 기호로
-const spokenMarks = t => t.replace(/\s*마침표\s*/g, ". ").replace(/\s*쉼표\s*/g, ", ").replace(/\s*물음표\s*/g, "? ")
+const spokenMarks = t => LANG !== "ko" ? spokenMarksEn(t) : t.replace(/\s*마침표\s*/g, ". ").replace(/\s*쉼표\s*/g, ", ").replace(/\s*물음표\s*/g, "? ")
   .replace(/\s*느낌표\s*/g, "! ").replace(/\s*줄\s?바꿈\s*/g, "\n").replace(/ +$/, "");
+// 영어판: "period", "comma", "new line"… (안드로이드 크롬은 기호를 스스로 넣기도 해서 둘 다 받는다)
+const spokenMarksEn = t => t.replace(/\s*\b(period|full stop)\b\s*/gi, ". ").replace(/\s*\bcomma\b\s*/gi, ", ")
+  .replace(/\s*\bquestion mark\b\s*/gi, "? ").replace(/\s*\bexclamation (mark|point)\b\s*/gi, "! ")
+  .replace(/\s*\bnew (line|paragraph)\b\s*/gi, "\n").replace(/([.!?]\s+)([a-z])/g, (m, p, c) => p + c.toUpperCase())
+  .replace(/^([a-z])/, c => c.toUpperCase()).replace(/ +$/, "");
 function stopDictation(){ if(voiceRec){ const r = voiceRec; voiceRec = null; try { r.stop(); } catch {} } }
 // 창을 닫거나 화면을 옮길 때: 받아쓰기·녹음·이어서 듣기를 모두 끈다
 function stopVoice(){ stopDictation(); stopRecord(); stopListen(); }
@@ -1802,9 +1810,9 @@ function setupVoice(){
     if(voiceRec){ stopDictation(); return; }
     stopRecord();
     const rec = new SpeechRec();
-    rec.lang = "ko-KR"; rec.interimResults = true; rec.continuous = true;
+    rec.lang = SPEECH_LANG; rec.interimResults = true; rec.continuous = true;
     const base = ta.value.trim() ? ta.value.replace(/\s+$/, "") + " " : "";
-    let heard = "";
+    let heard = "", hardErr = false;   // hardErr: 허락·인터넷·마이크 같은 오류 안내는 끝날 때 덮어쓰지 않는다
     // 받은 결과 전체를 매번 처음부터 다시 엮는다.
     // 안드로이드 크롬은 앞 결과를 이어 붙인 '누적' 결과를 새 칸으로 또 보내서("세상에" → "세상에 가치" → …),
     // 그대로 이어 붙이면 같은 말이 겹쳐 나온다(형 폰에서 확인). 앞 결과로 시작하는 결과는 앞 것을 바꿔 치운다.
@@ -1822,6 +1830,7 @@ function setupVoice(){
       ta.value = base + heard;
     };
     rec.onerror = e => {
+      hardErr = ["not-allowed", "service-not-allowed", "network", "no-speech", "audio-capture"].includes(e.error);
       msg.textContent = {"not-allowed": tr("마이크를 쓸 수 있게 허락해 주세요. (브라우저 주소창 옆 자물쇠 → 마이크)"),
         "service-not-allowed": tr("이 브라우저에서는 받아쓰기를 쓸 수 없어요. 자판의 마이크를 써 주세요."),
         "network": tr("인터넷이 연결되면 다시 해 보세요."), "no-speech": tr("목소리가 들리지 않았어요. 다시 눌러서 읽어 주세요."),
@@ -1831,7 +1840,7 @@ function setupVoice(){
       if(voiceRec === rec) voiceRec = null;
       setOn(false);
       ta.value = ta.value.trim();
-      if(heard && !/허락|인터넷|들리지|찾지|쓸 수 없/.test(msg.textContent)) msg.textContent = tr("다 받아 적었어요. 틀린 글자를 고친 뒤 저장해 주세요.");
+      if(heard && !hardErr) msg.textContent = tr("다 받아 적었어요. 틀린 글자를 고친 뒤 저장해 주세요.");
     };
     msg.textContent = tr("여우가 귀 기울여 듣고 있어요. 길들일 문장을 또박또박 읽어 주세요.");
     area.hidden = false; setOn(true); voiceRec = rec;
@@ -1856,7 +1865,7 @@ function loadScript(src, globalName = "Tesseract"){
 function getOcrWorker(){
   if(!ocrWorkerP) ocrWorkerP = (async () => {
     await loadScript(TESS_URL);
-    return Tesseract.createWorker("kor", 1, {logger: m => ocrLog && ocrLog(m)});
+    return Tesseract.createWorker(LANG === "ko" ? "kor" : "eng", 1, {logger: m => ocrLog && ocrLog(m)}); // 영어판은 영어 자료(약 4MB → 받는 건 한 번)
   })().catch(e => { ocrWorkerP = null; throw e; });
   return ocrWorkerP;
 }
@@ -1888,6 +1897,8 @@ function isbnFromText(text){
 
 // 인식 결과 다듬기: 줄바꿈을 이어 붙이고, '행 복 은'처럼 글자마다 띄운 곳을 붙인다
 function cleanOcr(text){
+  // 영어: 줄 끝에서 하이픈으로 나뉜 낱말을 붙인다(exam-\nple → example)
+  if(LANG !== "ko") text = String(text).replace(/([a-z])-\s*\n\s*([a-z])/g, "$1$2");
   return String(text).split("\n").map(l => l.trim()).filter(Boolean).join(" ")
     .replace(/\s+/g, " ")
     .replace(/(^|\s)((?:[가-힣] ){2,}[가-힣])(?=\s|$)/g, (_, pre, run) => pre + run.replace(/ /g, ""))
