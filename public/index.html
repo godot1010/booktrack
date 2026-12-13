@@ -23,6 +23,11 @@
   try { var q = new URLSearchParams(location.search).get("lang"); if(q === "en") L = q; } catch(e){}
   window.BT_LANG = L;
   if(L !== "ko") document.write('<script src="/i18n/' + L + '.js?v=4"><\/script>');
+  // 영어판: 홈 화면에 추가할 때 쓰는 앱 설정(이름·설명)과 페이지 설명도 영어로
+  if(L !== "ko"){
+    var m = document.querySelector('link[rel="manifest"]'); if(m) m.href = "manifest-" + L + ".json";
+    var dsc = document.querySelector('meta[name="description"]'); if(dsc) dsc.content = "A reading log for the books you read and the lines that stay with you.";
+  }
 })();
 </script>
 <style>
@@ -2838,7 +2843,7 @@ function meView(){
       <p>${tr("기록은 이 폰 안에만 있어요(서버로 보내지 않아요). 앱을 지우거나 폰을 바꾸기 전에 백업 파일을 만들어 카톡 나에게 보내기나 드라이브에 두세요.")}</p>
       <div class="two"><button class="btn sm" type="button" data-export>${tr("백업 저장")}</button><button class="btn sm line" type="button" data-import>${tr("불러오기")}</button></div>
       <span class="last">${(() => { try { const d = localStorage.getItem("bt_last_backup"); return d ? `${tr("마지막 백업")} ${fmtDate(d)}` : tr("아직 백업한 적이 없어요"); } catch { return ""; } })()}</span></div>
-    <p class="hint" style="text-align:center;font-size:12.5px"><a href="privacy" style="color:inherit">${tr("개인정보처리방침")}</a> ${tr("· 문의 godot.book612@gmail.com")}</p>
+    <p class="hint" style="text-align:center;font-size:12.5px"><a href="privacy${LANG === "ko" ? "" : "#en"}" style="color:inherit">${tr("개인정보처리방침")}</a> ${tr("· 문의 godot.book612@gmail.com")}</p>
   </div></section>`;
 }
 
@@ -3131,7 +3136,7 @@ function shareUrl(d){
   const bytes = new TextEncoder().encode(JSON.stringify(clean));
   let bin = ""; bytes.forEach(x => bin += String.fromCharCode(x));
   const b64 = btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-  return `${location.origin}/s#${b64}`;
+  return `${location.origin}/${LANG === "ko" ? "s" : "s-" + LANG}#${b64}`;   // 영어판은 /s-en(미리보기 글도 영어)
 }
 
 // 미리보기 카드 (받는 쪽 s.html과 같은 내용)
