@@ -481,4 +481,7 @@ booktrack-mockup.html      # 2단계 화면 시안 (배포 안 함)
   **글자 인식·받아쓰기·읽어 주기 영어**(같은 날): tesseract 자료 `eng`(줄 끝 하이픈 낱말 붙임), 받아쓰기·읽어 주기 `SPEECH_LANG` en-US(목소리는 en으로 시작하는 폰 목소리),
   받아쓰기에서 "period·comma·question mark·new line"을 기호로(`spokenMarksEn`). 받아쓰기 오류 안내를 끝날 때 덮지 않는 판단을 한국어 글자 대신 `hardErr`로. 서비스 워커 v19.
   시험: 영어 쪽 그림에서 줄 4개 찾고 넣기, 하이픈 붙임 확인. **실제 영어 받아쓰기·읽어 주기 목소리는 폰에서 확인할 것.**
-  남은 것: 공유 화면(s.html)·개인정보처리방침·manifest 영어, 폰 언어 자동·🌐 단추(형 확인 뒤), 영어 스토어 등록정보.
+  **받는 화면·방침·설정 영어**(같은 날): 영어판 공유 링크는 `/s-en#…`(`functions/s-en.js`가 s.html을 그대로 가져와 카톡 미리보기 글만 영어로), 카드에 `l:"en"`.
+  s.html은 /s-en 또는 l:en이면 영어(옛 링크는 한국어). 헌사 영어 "To {w}, when you were a child". privacy.html 아래 영어 전문(`#en`, 앱 영어판은 privacy#en으로 연결),
+  영어 책 서비스도 안내에 추가(시행일 2026-12-14). `manifest-en.json`(영어판이면 head에서 바꿔 낌). 서비스 워커 v21.
+  남은 것: 폰 언어 자동·🌐 단추(형 확인 뒤), 영어 스토어 등록정보.

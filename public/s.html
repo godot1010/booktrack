@@ -108,7 +108,7 @@ if(!d){
   const state = T(["지금 읽고 있어요", "다 읽었어요", "읽고 싶은 책이에요"][d.s] || "지금 읽고 있어요");
   const who = esc(String(d.w || T("친구")).slice(0, 12));
   app.innerHTML = `${BRAND}
-    <p class="dedi">${EN ? `To ${who}, the child they once were` : `어린 시절의 ${who}에게`}</p>
+    <p class="dedi">${EN ? `To ${who}, when you were a child` : `어린 시절의 ${who}에게`}</p>
     <h1>${T(d.r ? "이 책을 추천해요" : ["이 책을 읽고 있어요", "이 책을 다 읽었어요", "이 책이 읽고 싶어요"][d.s] || "이 책을 읽고 있어요")}</h1>
     <article class="card">
       ${d.r ? `<span class="rec">${T("추천하고 싶은 책")}</span>` : ""}

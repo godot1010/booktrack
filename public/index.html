@@ -22,7 +22,7 @@
   var L = "ko";
   try { var q = new URLSearchParams(location.search).get("lang"); if(q === "en") L = q; } catch(e){}
   window.BT_LANG = L;
-  if(L !== "ko") document.write('<script src="/i18n/' + L + '.js?v=4"><\/script>');
+  if(L !== "ko") document.write('<script src="/i18n/' + L + '.js?v=5"><\/script>');
   // 영어판: 홈 화면에 추가할 때 쓰는 앱 설정(이름·설명)과 페이지 설명도 영어로
   if(L !== "ko"){
     var m = document.querySelector('link[rel="manifest"]'); if(m) m.href = "manifest-" + L + ".json";

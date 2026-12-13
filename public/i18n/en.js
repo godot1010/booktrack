@@ -372,7 +372,7 @@ window.BT_I18N_EN = {
   "어린 시절의 Book612": "To the child Book612",
   "링크를 복사했어요. 카톡에 붙여 넣으면 돼요": "Link copied. Paste it into a message",
   "이 링크를 복사해 주세요": "Please copy this link",
-  "어린 시절의 {w}에게": "To {w}, the child they once were",
+  "어린 시절의 {w}에게": "To {w}, when you were a child",
   "친구": "my friend",
   "Book612에서 보낸 책 카드예요.": "A book card sent from Book612.",
   "공유하지 못했어요. 링크 복사를 써 주세요": "Couldn't share. Please use Copy link",
