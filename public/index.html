@@ -15,6 +15,16 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<script>
+// 화면 언어 정하기(2026-12-14 영어판 1단계, i18n 줄기에서만): 지금은 주소에 ?lang=en 이 있을 때만 영어.
+// 폰 언어 자동 전환·🌐 단추는 형 오케이 뒤 맨 마지막에 켠다. 한국어면 번역표를 받지 않는다.
+(function(){
+  var L = "ko";
+  try { var q = new URLSearchParams(location.search).get("lang"); if(q === "en") L = q; } catch(e){}
+  window.BT_LANG = L;
+  if(L !== "ko") document.write('<script src="/i18n/' + L + '.js?v=1"><\/script>');
+})();
+</script>
 <style>
 /* 색: 어린왕자 — 모래색 바탕 + 밤하늘 남색 + 별 금색 + 장미 빨강. 글꼴: 프리텐다드, 로고는 주아체.
    (--coral 이름은 예전 코랄 시절 이름 그대로 두고 '중심 색'으로 쓴다: 밝은 모드 남색, 어두운 모드 금색)
@@ -734,6 +744,25 @@ nav.bottom .nv:active svg{transform:scale(.9)}
 <input id="pic-album" type="file" accept="image/*" hidden>
 
 <script>
+// ───────────────────────── 다국어 틀 (2026-12-14, 바람과 같은 방식) ─────────────────────────
+// - 화면 글자는 tr("한국어 원문")으로 감싼다. 한국어면 넣은 글자를 그대로 돌려준다(번역표가 비거나 틀려도 한국어 화면은 그대로).
+// - 바뀌는 숫자·이름은 tr("{n}권 남았어요", {n})처럼 {이름} 자리로 넣는다.
+// - 번역표는 public/i18n/<언어>.js (열쇠 = 한국어 원문). 표에 없는 글자는 한국어로 나온다(빠진 곳: 콘솔에서 [...I18N_MISSING]).
+// - 책 데이터(종류·상태 등)는 한국어 그대로 저장하고, 보여 줄 때만 tr(값)으로 바꾼다. 백업 형식은 그대로.
+const LANG = window.BT_LANG === "en" ? "en" : "ko";
+const I18N = LANG === "en" ? (window.BT_I18N_EN || {}) : {};
+const I18N_MISSING = new Set();
+function tr(ko, vars){
+  let s = ko;
+  if(LANG !== "ko"){
+    if(Object.prototype.hasOwnProperty.call(I18N, ko)) s = I18N[ko];
+    else I18N_MISSING.add(ko);
+  }
+  if(vars) s = s.replace(/\{(\w+)\}/g, (m, k) => Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m);
+  return s;
+}
+if(LANG !== "ko"){ try { document.documentElement.lang = LANG; } catch {} }
+
 // ───────────────────────── 저장소 (폰 안의 IndexedDB) ─────────────────────────
 // 기록은 폰 안에만 저장한다. 서버로 보내지 않는다.
 const DB_NAME = "booktrack", STORE = "books", PIC_STORE = "pictures", VOICE_STORE = "voices";
@@ -827,7 +856,7 @@ async function dbDelete(id){
 const GENRES = ["소설", "시", "수필", "인문", "자기계발", "어린이", "만화", "기타"];
 // 그린 표지 색: 동화책 같은 차분한 색 (밤 남색·장미·풀빛·황토·노을·보라·청록·갈색)
 const COVER_COLORS = ["#2b3a72", "#c8504a", "#4f8a63", "#c9932e", "#de7a52", "#6b5b95", "#2f7f78", "#8a6a3b", "#4a6fa5", "#a0556f"];
-const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
+const WEEKDAYS = [tr("일"), tr("월"), tr("화"), tr("수"), tr("목"), tr("금"), tr("토")];
 let books = [];
 let saveTimer = null;
 
@@ -836,7 +865,7 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const newId = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 const nowIso = () => new Date().toISOString();
 const fmtDate = iso => { if(!iso) return ""; const d = new Date(iso); return `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,"0")}.${String(d.getDate()).padStart(2,"0")}`; };
-const fmtMonthDay = iso => { const d = new Date(iso); return `${d.getMonth()+1}월 ${d.getDate()}일`; };
+const fmtMonthDay = iso => { const d = new Date(iso); return `${d.getMonth()+1}${tr("월")} ${d.getDate()}${tr("일")}`; };
 const findBook = id => books.find(b => b.id === id);
 const allQuotes = () => books.flatMap(b => b.quotes.map(q => ({...q, b})));
 
@@ -854,16 +883,16 @@ function cover(b, size){
 }
 
 // 책 형태: 종이책(paper) / 전자책(ebook) / 오디오북(audio)
-const FORMATS = [["paper", "종이책"], ["ebook", "전자책"], ["audio", "오디오북"]];
-const FORMAT_LABEL = {paper: "종이책", ebook: "전자책", audio: "오디오북"};
-const formatSeg = cur => `<div class="seg" role="group" aria-label="책 형태">${FORMATS.map(([k, l]) =>
+const FORMATS = [["paper", tr("종이책")], ["ebook", tr("전자책")], ["audio", tr("오디오북")]];
+const FORMAT_LABEL = {paper: tr("종이책"), ebook: tr("전자책"), audio: tr("오디오북")};
+const formatSeg = cur => `<div class="seg" role="group" aria-label="${tr("책 형태")}">${FORMATS.map(([k, l]) =>
   `<button type="button" data-fformat="${k}" aria-pressed="${k === cur}">${l}</button>`).join("")}</div>`;
 const pickedFormat = box => box.querySelector('[data-fformat][aria-pressed="true"]')?.dataset.fformat || "paper";
 // 마지막으로 고른 형태를 기억해 두었다가 다음 등록 때 미리 골라 둔다
 const lastFormat = () => { try { return FORMAT_LABEL[localStorage.getItem("bt_last_format")] ? localStorage.getItem("bt_last_format") : "paper"; } catch { return "paper"; } };
 const rememberFormat = f => { try { localStorage.setItem("bt_last_format", f); } catch {} };
 // 밑줄 위치: 종이책은 쪽, 전자책은 쪽 또는 %, 오디오북은 시간(또는 챕터)
-const POS_INPUT = {paper: {ph: "쪽", mode: "numeric"}, ebook: {ph: "쪽 또는 %", mode: "text"}, audio: {ph: "시간 1:23:45", mode: "text"}};
+const POS_INPUT = {paper: {ph: tr("쪽"), mode: "numeric"}, ebook: {ph: tr("쪽 또는 %"), mode: "text"}, audio: {ph: tr("시간 1:23:45"), mode: "text"}};
 function fmtPos(pos, format){
   const p = String(pos || "").trim();
   if(!p) return "";
@@ -873,14 +902,14 @@ function fmtPos(pos, format){
 }
 
 // 읽기 상태: 읽고 싶은(want) → 읽는 중(reading) → 다 읽음(done)
-const STATUSES = [["want", "읽고 싶은"], ["reading", "읽는 중"], ["done", "다 읽음"]];
-const STATUS_LABEL = {want: "읽고 싶은", reading: "읽는 중", done: "다 읽음"};
-const statusSeg = (attr, cur) => `<div class="seg" role="group" aria-label="읽기 상태">${STATUSES.map(([k, l]) =>
+const STATUSES = [["want", tr("읽고 싶은")], ["reading", tr("읽는 중")], ["done", tr("다 읽음")]];
+const STATUS_LABEL = {want: tr("읽고 싶은"), reading: tr("읽는 중"), done: tr("다 읽음")};
+const statusSeg = (attr, cur) => `<div class="seg" role="group" aria-label="${tr("읽기 상태")}">${STATUSES.map(([k, l]) =>
   `<button type="button" data-${attr}="${k}" aria-pressed="${k === cur}">${l}</button>`).join("")}</div>`;
 const pickedStatus = box => box.querySelector('[data-fstatus][aria-pressed="true"]')?.dataset.fstatus || "reading";
 // 새 책의 날짜: 읽고 싶은 책은 아직 시작 전
 const newDates = st => ({startedAt: st === "want" ? "" : nowIso(), finishedAt: st === "done" ? nowIso() : ""});
-const ribbonMark = b => b.rec ? '<span class="ribbon" aria-label="추천"></span>' : "";
+const ribbonMark = b => b.rec ? tr("<span class=\"ribbon\" aria-label=\"추천\"></span>") : "";
 
 // 아이콘
 const svg = (d, size = 22, w = 1.9) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -912,7 +941,7 @@ const PIC_SNAKE = `<svg width="44" height="44" viewBox="0 0 24 24" aria-hidden="
 const PIC_BOTTLE = `<svg width="40" height="40" viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(18 12 12)"><rect x="9.5" y="2.5" width="5" height="4" rx="1" fill="#4f8a63"/><path d="M8 9c0-2.4 8-2.4 8 0v10.5a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2z" fill="#4f8a63"/><rect x="9.5" y="12" width="5" height="4.5" rx="1" fill="#fdf3dc"/></g></svg>`;
 const PIC_LETTER = `<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2" fill="#fdf3dc" stroke="#2b3a72" stroke-width="1.5"/><path d="M3.8 7l8.2 6.5L20.2 7" stroke="#2b3a72" stroke-width="1.5" fill="none"/><path d="M12 12.2l.9 1.9 2 .2-1.5 1.4.4 2-1.8-1-1.8 1 .4-2-1.5-1.4 2-.2z" fill="#e0a823"/></svg>`;
 // 술 주정뱅이: 일이 잘 안 풀렸을 때(불러오기 실패 등)
-const oops = msg => `<div class="oops">${PIC_BOTTLE}<span>${msg}</span><small>술 주정뱅이처럼 잠깐 헤매고 있어요</small></div>`;
+const oops = msg => `<div class="oops">${PIC_BOTTLE}<span>${msg}</span><small>${tr("술 주정뱅이처럼 잠깐 헤매고 있어요")}</small></div>`;
 // 로고: 소행성 B612 위의 장미 한 송이 (확정 시안 design/book612-logo.html, 바탕화면 아이콘은 tools/make_icons.py)
 // 좌표는 104×104. 별 위치 [x, y, 반지름, 금색?] — 행성(가운데 52,70 반지름 22)과 장미를 피해서 찍음
 const LOGO_DOTS = [[18,20,1.6,1],[90,44,1.2],[13,52,1],[28,36,.9],[9,30,.8],[36,12,1.1],[62,9,.9],[72,24,1.3,1],[95,62,.9],
@@ -937,7 +966,7 @@ const ROSE_ICON = `<rect width="104" height="104" rx="24" fill="#2b3a72"/>`
   </g>`;
 const logoIcon = size => `<svg width="${size}" height="${size}" viewBox="0 0 104 104" aria-hidden="true">${ROSE_ICON}</svg>`;
 // 맨 위 작은 로고: 아이콘 + 옆에 "Book612" (B와 612는 금색, ook은 작게 → 얼핏 'B612')
-const BRAND = `<button class="brand" type="button" data-go="#/home" aria-label="Book612 나의 별">${logoIcon(32)}<span class="word"><b>B</b><i>ook</i><b>612</b></span></button>`;
+const BRAND = `<button class="brand" type="button" data-go="#/home" aria-label="${tr("Book612 나의 별")}">${logoIcon(32)}<span class="word"><b>B</b><i>ook</i><b>612</b></span></button>`;
 
 function toast(msg){
   const t = $("#toast"); t.textContent = msg; t.hidden = false;
@@ -948,7 +977,7 @@ function toast(msg){
 function ask(message, okLabel, onOk, danger){
   const m = $("#modal");
   m.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><p class="msg">${message}</p>
-    <div class="two"><button class="btn ghost" type="button" id="ask-no">취소</button>
+    <div class="two"><button class="btn ghost" type="button" id="ask-no">${tr("취소")}</button>
     <button class="btn${danger ? " danger" : ""}" type="button" id="ask-yes">${esc(okLabel)}</button></div></div>`;
   m.hidden = false;
   $("#ask-no").onclick = () => m.hidden = true;
@@ -959,7 +988,7 @@ function ask(message, okLabel, onOk, danger){
 async function saveBook(b){
   b.updatedAt = nowIso();
   try { await dbPut(b); }
-  catch(e){ toast("저장하지 못했어요. 폰 저장 공간을 확인해 주세요."); console.error(e); }
+  catch(e){ toast(tr("저장하지 못했어요. 폰 저장 공간을 확인해 주세요.")); console.error(e); }
 }
 
 // ───────────────────────── 화면 이동 (주소 # 사용 → 폰 뒤로가기 버튼이 동작) ─────────────────────────
@@ -971,13 +1000,13 @@ const go = hash => { location.hash = hash; };
 const goReplace = hash => { location.replace(hash); };
 
 const FILTERS = [
-  ["all", "전체", () => true],
-  ["reading", "읽는 중", b => b.status === "reading"],
-  ["want", "읽고 싶은", b => b.status === "want"],
-  ["done", "다 읽음", b => b.status === "done"],
-  ["rec", "추천", b => b.rec],
-  ["ebook", "전자책", b => b.format === "ebook"],
-  ["audio", "오디오북", b => b.format === "audio"],
+  ["all", tr("전체"), () => true],
+  ["reading", tr("읽는 중"), b => b.status === "reading"],
+  ["want", tr("읽고 싶은"), b => b.status === "want"],
+  ["done", tr("다 읽음"), b => b.status === "done"],
+  ["rec", tr("추천"), b => b.rec],
+  ["ebook", tr("전자책"), b => b.format === "ebook"],
+  ["audio", tr("오디오북"), b => b.format === "audio"],
 ];
 let shelfFilter = "all";
 let summaryOpen = false;
@@ -1038,13 +1067,13 @@ document.addEventListener("visibilitychange", () => { if(document.hidden) stopSc
 function homeView(){
   const now = new Date();
   const head = `<header class="head">${BRAND}<span class="sp"></span>
-    ${books.length ? `<button class="icon-btn" type="button" data-go="#/search" aria-label="찾기">${ICON_SEARCH}</button>` : ""}</header>`;
+    ${books.length ? `<button class="icon-btn" type="button" data-go="#/search" aria-label="${tr("찾기")}">${ICON_SEARCH}</button>` : ""}</header>`;
   if(!books.length) return `${head}
     <div class="welcome">${logoLockup(150)}
-      <h2>마음에 남은 문장을<br>나의 별에 모아 두세요</h2>
-      <p>책 뒷면 바코드만 입력하면,<br>표지와 책 소개가 채워져요.</p>
-      <button class="btn wide" type="button" data-go="#/scan">첫 책 등록하기</button>
-      <a class="linkbtn howto-link" href="${HOWTO_URL}" target="_blank" rel="noopener"><svg class="yt-mini" viewBox="0 0 28 28" width="22" height="22" aria-hidden="true"><rect x="2" y="5" width="24" height="18" rx="6" fill="#e4574f"/><path d="M11.5 10v8l7-4z" fill="#fff"/></svg>처음이라면 사용법 영상 보기</a>
+      <h2>${tr("마음에 남은 문장을")}<br>${tr("나의 별에 모아 두세요")}</h2>
+      <p>${tr("책 뒷면 바코드만 입력하면,")}<br>${tr("표지와 책 소개가 채워져요.")}</p>
+      <button class="btn wide" type="button" data-go="#/scan">${tr("첫 책 등록하기")}</button>
+      <a class="linkbtn howto-link" href="${HOWTO_URL}" target="_blank" rel="noopener"><svg class="yt-mini" viewBox="0 0 28 28" width="22" height="22" aria-hidden="true"><rect x="2" y="5" width="24" height="18" rx="6" fill="#e4574f"/><path d="M11.5 10v8l7-4z" fill="#fff"/></svg>${tr("처음이라면 사용법 영상 보기")}</a>
     </div>`;
 
   const reading = books.filter(b => b.status === "reading").sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
@@ -1054,35 +1083,35 @@ function homeView(){
 
   const phase = skyPhase(now.getHours());
   return `<div class="sky sky-${phase}">${skyArt(phase)}${head}
-  <p class="date">${now.getMonth()+1}월 ${now.getDate()}일 ${WEEKDAYS[now.getDay()]}요일<small>· ${SKY_WORD[phase]}</small></p></div>
+  <p class="date">${now.getMonth()+1}${tr("월")} ${now.getDate()}${tr("일")} ${WEEKDAYS[now.getDay()]}${tr("요일")}<small>· ${SKY_WORD[phase]}</small></p></div>
   ${todayCard()}
   ${roseCard()}
   ${letterCard()}
   <section class="section">
-    <div class="sec-head"><h2>${PIC_SPROUT}지금 읽는 책${reading.length ? `<span>${reading.length}</span>` : ""}<small>· 키우는 중</small></h2>
-      ${reading.length ? `<button class="more" type="button" data-go="#/shelf/reading">모두 보기</button>` : ""}</div>
+    <div class="sec-head"><h2>${PIC_SPROUT}${tr("지금 읽는 책")}${reading.length ? `<span>${reading.length}</span>` : ""}<small>${tr("· 키우는 중")}</small></h2>
+      ${reading.length ? `<button class="more" type="button" data-go="#/shelf/reading">${tr("모두 보기")}</button>` : ""}</div>
     ${reading.length ? `<div class="hscroll">${reading.map(b => `<div class="now">
         <button class="open" type="button" data-open="${esc(b.id)}" style="flex:none">${cover(b, "md")}</button>
         <div class="info"><button class="open" type="button" data-open="${esc(b.id)}"><h3>${esc(b.title)}</h3>
-          <span class="meta">${esc(b.author)}${b.startedAt ? ` · ${fmtMonthDay(b.startedAt)}부터` : ""}${b.quotes.length ? ` · 문장 ${b.quotes.length}` : ""}</span></button>
-          <div class="actions"><button class="btn sm" type="button" data-quickquote="${esc(b.id)}">${titleIcon("nav-quotes", 18)}문장 길들이기</button></div></div>
+          <span class="meta">${esc(b.author)}${b.startedAt ? ` · ${fmtMonthDay(b.startedAt)}${tr("부터")}` : ""}${b.quotes.length ? ` ${tr("· 문장")} ${b.quotes.length}` : ""}</span></button>
+          <div class="actions"><button class="btn sm" type="button" data-quickquote="${esc(b.id)}">${titleIcon("nav-quotes", 18)}${tr("문장 길들이기")}</button></div></div>
       </div>`).join("")}</div>`
-      : `<div class="empty-card">지금 읽고 있는 책을 등록해 두면<br>여기서 바로 문장을 길들일 수 있어요.
-          <button class="btn sm" type="button" data-go="#/scan">책 등록하기</button></div>`}
+      : `<div class="empty-card">${tr("지금 읽고 있는 책을 등록해 두면")}<br>${tr("여기서 바로 문장을 길들일 수 있어요.")}
+          <button class="btn sm" type="button" data-go="#/scan">${tr("책 등록하기")}</button></div>`}
   </section>
   <section class="section">
-    <div class="sec-head"><h2>${PIC_SEED}읽고 싶은 책${want.length ? `<span>${want.length}</span>` : ""}<small>· 씨앗</small></h2>
-      ${want.length ? `<button class="more" type="button" data-go="#/shelf/want">모두 보기</button>` : ""}</div>
+    <div class="sec-head"><h2>${PIC_SEED}${tr("읽고 싶은 책")}${want.length ? `<span>${want.length}</span>` : ""}<small>${tr("· 씨앗")}</small></h2>
+      ${want.length ? `<button class="more" type="button" data-go="#/shelf/want">${tr("모두 보기")}</button>` : ""}</div>
     ${want.length ? `<div class="covers">${want.slice(0, 12).map(b =>
         `<button class="spot" type="button" data-open="${esc(b.id)}" aria-label="${esc(b.title)}">${growBadge(b)}${cover(b, "fill")}<span class="t">${esc(b.title)}</span></button>`).join("")}</div>
-      ${want.length >= BAOBAB_AT ? `<button class="bao" type="button" data-go="#/shelf/want">${PIC_BAOBAB}<span>씨앗이 ${want.length}개나 있어요. 바오밥나무가 되기 전에 한 권을 심어 볼까요?</span></button>` : ""}`
-      : `<div class="empty-card">서점에서 본 책, 누가 권한 책을 담아 두세요.
-          <button class="btn sm ghost" type="button" data-go="#/scan">읽고 싶은 책 담기</button></div>`}
+      ${want.length >= BAOBAB_AT ? `<button class="bao" type="button" data-go="#/shelf/want">${PIC_BAOBAB}<span>${tr("씨앗이")} ${want.length}${tr("개나 있어요. 바오밥나무가 되기 전에 한 권을 심어 볼까요?")}</span></button>` : ""}`
+      : `<div class="empty-card">${tr("서점에서 본 책, 누가 권한 책을 담아 두세요.")}
+          <button class="btn sm ghost" type="button" data-go="#/scan">${tr("읽고 싶은 책 담기")}</button></div>`}
   </section>
   ${popularSection()}
   <section class="section">
-    <div class="sec-head"><h2>나의 별 지도<small>· ${year}년 기록</small></h2></div>
-    <button class="year-strip" type="button" data-go="#/me">${starMap(books.filter(b => b.status === "done" && b.finishedAt && new Date(b.finishedAt).getFullYear() === year), 72, 48, true)}<span class="t"><span class="big num">${doneThisYear}</span> 권을 다 읽고<br>길들인 문장 ${allQuotes().length}개를 별처럼 모았어요</span>${svg('<path d="m9 6 6 6-6 6"/>', 18)}</button>
+    <div class="sec-head"><h2>${tr("나의 별 지도")}<small>· ${year}${tr("년 기록")}</small></h2></div>
+    <button class="year-strip" type="button" data-go="#/me">${starMap(books.filter(b => b.status === "done" && b.finishedAt && new Date(b.finishedAt).getFullYear() === year), 72, 48, true)}<span class="t"><span class="big num">${doneThisYear}</span> ${tr("권을 다 읽고")}<br>${tr("길들인 문장")} ${allQuotes().length}${tr("개를 별처럼 모았어요")}</span>${svg('<path d="m9 6 6 6-6 6"/>', 18)}</button>
   </section>`;
 }
 // ───────────────────────── 동화 장치들 ─────────────────────────
@@ -1091,7 +1120,7 @@ const scatter = n => { let x = Math.imul((n >>> 0) ^ 0x9e3779b9, 2654435761) >>>
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 // ① 시간 따라 바뀌는 하늘 (폰 시각): 새벽 5~8시 / 낮 8~17시 / 노을 17~19시 / 밤
 const skyPhase = h => h >= 5 && h < 8 ? "dawn" : h >= 8 && h < 17 ? "day" : h >= 17 && h < 19 ? "dusk" : "night";
-const SKY_WORD = {dawn: "새벽 하늘", day: "맑은 낮", dusk: "노을 지는 저녁", night: "별이 뜬 밤"};
+const SKY_WORD = {dawn: tr("새벽 하늘"), day: tr("맑은 낮"), dusk: tr("노을 지는 저녁"), night: tr("별이 뜬 밤")};
 function skyArt(phase){
   const stars = Array.from({length: 18}, (_, i) => { const x = Math.round(scatter(i * 2 + 1) * 360), y = Math.round(scatter(i * 2 + 2) * 72); return `<circle class="tw" style="animation-delay:${(i * .37) % 2.6}s" cx="${x}" cy="${y}" r="${i % 4 === 0 ? 1.4 : .8}" fill="#fff"/>`; }).join("");
   const art = {
@@ -1114,7 +1143,7 @@ const GROW_SVG = {
   flower: `<svg width="16" height="16" viewBox="0 0 24 24"><path d="M12 21v-9" stroke="#3d8a5a" stroke-width="2.2" stroke-linecap="round"/><path d="M12 13c-4.6-.7-5.8-5.3-3.9-8.7 1.6-1.6 3.2-1.4 3.9.4.7-1.8 2.3-2 3.9-.4 1.9 3.4.7 8-3.9 8.7z" fill="#e4574f"/></svg>`,
   baobab: `<svg width="17" height="17" viewBox="0 0 24 24"><path d="M10 22c1-4 1-8 0-11h4c-1 3-1 7 0 11z" fill="#8a6a3b"/><circle cx="7" cy="8" r="4" fill="#5aa874"/><circle cx="12" cy="5.5" r="4.5" fill="#4c9a66"/><circle cx="17" cy="8" r="4" fill="#5aa874"/></svg>`,
 };
-const growBadge = b => { const k = isBaobab(b) ? "baobab" : {want: "seed", reading: "sprout", done: "flower"}[b.status]; return `<span class="grow-badge" title="${{seed: "씨앗", sprout: "새싹", flower: "꽃", baobab: "바오밥"}[k]}">${GROW_SVG[k]}</span>`; };
+const growBadge = b => { const k = isBaobab(b) ? "baobab" : {want: "seed", reading: "sprout", done: "flower"}[b.status]; return `<span class="grow-badge" title="${{seed: tr("씨앗"), sprout: tr("새싹"), flower: tr("꽃"), baobab: tr("바오밥")}[k]}">${GROW_SVG[k]}</span>`; };
 // ⑥ 나의 별 지도: 다 읽은 책 하나가 별 하나. 달(가로) 순서로 놓고, 높이는 책마다 정해진 자리, 읽은 순서대로 선을 잇는다
 function starMap(done, w = 320, h = 150, small = false){
   const list = done.slice().sort((a, b) => (a.finishedAt || "").localeCompare(b.finishedAt || ""));
@@ -1124,7 +1153,7 @@ function starMap(done, w = 320, h = 150, small = false){
   const bg = Array.from({length: small ? 6 : 26}, (_, i) => `<circle class="tw" style="animation-delay:${(i * .41) % 2.4}s" cx="${(scatter(i * 3 + 11) * w).toFixed(1)}" cy="${(scatter(i * 3 + 12) * h).toFixed(1)}" r="${scatter(i * 3 + 13) > .8 ? 1.1 : .7}" fill="#fff" opacity=".6"/>`).join("");
   const stars = pts.map((p, i) => { const last = i === pts.length - 1, r = small ? (last ? 2.6 : 1.8) : (last ? 4 : 2.8);
     return `<path class="${last ? "newest" : ""}" d="M${p.x} ${p.y - r * 1.6}L${p.x + r * .5} ${p.y - r * .5}L${p.x + r * 1.6} ${p.y}L${p.x + r * .5} ${p.y + r * .5}L${p.x} ${p.y + r * 1.6}L${p.x - r * .5} ${p.y + r * .5}L${p.x - r * 1.6} ${p.y}L${p.x - r * .5} ${p.y - r * .5}z" fill="${i % 3 === 1 ? "#fff" : "#f6c453"}"><title>${esc(p.b.title)}</title></path>`; }).join("");
-  const empty = !pts.length && !small ? `<text x="${w / 2}" y="${h / 2 + 4}" text-anchor="middle" fill="#fdf3dc" opacity=".6" font-size="12">다 읽은 책이 첫 별이 돼요</text>` : "";
+  const empty = !pts.length && !small ? `<text x="${w / 2}" y="${h / 2 + 4}" text-anchor="middle" fill="#fdf3dc" opacity=".6" font-size="12">${tr("다 읽은 책이 첫 별이 돼요")}</text>` : "";
   return `<svg viewBox="0 0 ${w} ${h}" width="${small ? w : "100%"}" ${small ? `height="${h}"` : ""} aria-hidden="true">${bg}${line}${stars}${empty}</svg>`;
 }
 // ④⑤ 축하 장면: 씨앗 심기 / 새싹 / 꽃(+ 별 지도에 별 하나) / 여우(밑줄)
@@ -1151,14 +1180,14 @@ function celebrate(kind, title, sub = ""){
   setTimeout(() => el.remove(), kind === "flower" ? 3200 : 2300);
 }
 // 책을 정원에 넣었을 때 (상태마다 다른 장면)
-const plantedScene = st => st === "want" ? celebrate("seed", "씨앗을 심었어요", "읽고 싶은 책으로 장미정원에 담았어요")
-  : st === "done" ? celebrate("flower", "꽃이 피었어요", "별 하나가 나의 별 지도에 박혔어요") : celebrate("sprout", "새싹이 돋았어요", "지금 읽는 책으로 장미정원에 심었어요");
+const plantedScene = st => st === "want" ? celebrate("seed", tr("씨앗을 심었어요"), tr("읽고 싶은 책으로 장미정원에 담았어요"))
+  : st === "done" ? celebrate("flower", tr("꽃이 피었어요"), tr("별 하나가 나의 별 지도에 박혔어요")) : celebrate("sprout", tr("새싹이 돋았어요"), tr("지금 읽는 책으로 장미정원에 심었어요"));
 // ⑨ 기다리는 동안 한마디 (인물들이 돌아가며)
 const WAIT_LINES = {
-  scan: ["상인이 주판을 튕기는 중이에요…", "책 정보를 찾는 중이에요…"],
-  lookup: ["지리학자가 커다란 책을 펼치는 중이에요…", "지리학자가 지도를 뒤지는 중이에요…"],
-  popular: ["철도원이 다른 별 소식을 싣고 오는 중이에요…", "기차가 다른 별에서 출발했어요…"],
-  any: ["가로등 켜는 사람이 불을 켜는 중이에요…", "여우가 귀를 쫑긋 세우는 중이에요…"],
+  scan: [tr("상인이 주판을 튕기는 중이에요…"), tr("책 정보를 찾는 중이에요…")],
+  lookup: [tr("지리학자가 커다란 책을 펼치는 중이에요…"), tr("지리학자가 지도를 뒤지는 중이에요…")],
+  popular: [tr("철도원이 다른 별 소식을 싣고 오는 중이에요…"), tr("기차가 다른 별에서 출발했어요…")],
+  any: [tr("가로등 켜는 사람이 불을 켜는 중이에요…"), tr("여우가 귀를 쫑긋 세우는 중이에요…")],
 };
 const waiting = kind => { const l = WAIT_LINES[kind] || WAIT_LINES.any; return `<div class="waiting"><span class="wdots"><i></i><i></i><i></i></span>${l[Math.floor(Date.now() / 4000) % l.length]}</div>`; };
 // ⑩ 화면이 바뀔 때 별가루
@@ -1210,8 +1239,8 @@ function fitLockups(root = document){
 
 // ───────────────────────── ④ 여우의 질문 ─────────────────────────
 // 문장을 길들일 때 여우가 한 가지를 묻는다. 답(why)은 그 문장 옆에 함께 남아, 나중에 문장보다 그때의 내 마음을 다시 보게 한다.
-const FOX_QS = ["이 문장이 왜 마음에 남았어?", "이 문장을 읽고 누가 떠올랐어?", "지금의 너에게 이 문장은 어떤 말이야?",
-  "이 문장을 언제 다시 읽고 싶어?", "이 문장 앞에서 왜 잠깐 멈췄어?", "이 문장을 누구에게 들려주고 싶어?"];
+const FOX_QS = [tr("이 문장이 왜 마음에 남았어?"), tr("이 문장을 읽고 누가 떠올랐어?"), tr("지금의 너에게 이 문장은 어떤 말이야?"),
+  tr("이 문장을 언제 다시 읽고 싶어?"), tr("이 문장 앞에서 왜 잠깐 멈췄어?"), tr("이 문장을 누구에게 들려주고 싶어?")];
 function foxQuestion(not){ const pool = FOX_QS.filter(x => x !== not); return pool[Math.floor(Math.random() * pool.length)]; }
 // 문장 아래: 그때의 답 + 나중에 덧붙인 생각들(목록 카드에는 마지막 하나만)
 function quoteExtra(q, short){
@@ -1220,7 +1249,7 @@ function quoteExtra(q, short){
   const notes = q.notes || [];
   if(notes.length){
     const list = short ? notes.slice(-1) : notes;
-    h += `<span class="notes">${list.map(n => `<span class="n"><small>${n.at ? fmtDate(n.at) + "에 다시 읽고" : "다시 읽고"}</small>${esc(n.text)}</span>`).join("")}</span>`;
+    h += `<span class="notes">${list.map(n => `<span class="n"><small>${n.at ? fmtDate(n.at) + tr("에 다시 읽고") : tr("다시 읽고")}</small>${esc(n.text)}</span>`).join("")}</span>`;
   }
   return h;
 }
@@ -1239,7 +1268,7 @@ function letterQuote(){
   const d = new Date();
   return old[titleHash(`letter-${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`) % old.length];
 }
-const ago = days => days >= 365 ? `${Math.floor(days / 365)}년 전` : days >= 60 ? `${Math.floor(days / 30)}달 전` : `${days}일 전`;
+const ago = days => days >= 365 ? `${Math.floor(days / 365)}${tr("년 전")}` : days >= 60 ? `${Math.floor(days / 30)}${tr("달 전")}` : `${days}${tr("일 전")}`;
 function letterCard(){
   const q = letterQuote(); if(!q) return "";
   const days = daysAgo(q.createdAt);
@@ -1247,23 +1276,23 @@ function letterCard(){
   const todayDone = last && last.at && new Date(last.at).toDateString() === new Date().toDateString();
   return `<div class="letter">
     <span class="stamp" aria-hidden="true">${titleIcon("nav-shelf", 22)}</span>
-    <span class="tag">${svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>', 17)}문장 편지<small>· ${ago(days)}의 내가 보냈어요</small></span>
+    <span class="tag">${svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>', 17)}${tr("문장 편지")}<small>· ${ago(days)}${tr("의 내가 보냈어요")}</small></span>
     <button class="lq" type="button" data-open="${esc(q.b.id)}">${esc(q.text)}</button>
-    <span class="lsrc">『${esc(q.b.title)}』${q.page ? ` · ${esc(fmtPos(q.page, q.b.format))}` : ""} · ${fmtDate(q.createdAt)}에 길들임</span>
+    <span class="lsrc">『${esc(q.b.title)}』${q.page ? ` · ${esc(fmtPos(q.page, q.b.format))}` : ""} · ${fmtDate(q.createdAt)}${tr("에 길들임")}</span>
     ${quoteExtra(q, true)}
-    ${todayDone ? `<span class="lsrc">오늘 답장을 보냈어요. 내일 또 다른 편지가 와요.</span>`
-      : `<button class="btn sm soft" type="button" data-letter="${esc(q.id)}">지금의 생각 덧붙이기</button>`}
+    ${todayDone ? `<span class="lsrc">${tr("오늘 답장을 보냈어요. 내일 또 다른 편지가 와요.")}</span>`
+      : `<button class="btn sm soft" type="button" data-letter="${esc(q.id)}">${tr("지금의 생각 덧붙이기")}</button>`}
   </div>`;
 }
 function openLetterReply(qid){
   const q = allQuotes().find(x => x.id === qid); if(!q) return;
   const m = $("#modal");
-  m.innerHTML = `<form class="sheet" role="dialog" aria-modal="true" aria-label="지금의 생각 덧붙이기" data-letterform>
-    <h2>지금의 생각 덧붙이기</h2>
-    <p class="hint" style="margin-top:-8px">${ago(daysAgo(q.createdAt))}에 길들인 문장이에요. 지금 다시 읽으니 어때요?</p>
+  m.innerHTML = `<form class="sheet" role="dialog" aria-modal="true" aria-label="${tr("지금의 생각 덧붙이기")}" data-letterform>
+    <h2>${tr("지금의 생각 덧붙이기")}</h2>
+    <p class="hint" style="margin-top:-8px">${ago(daysAgo(q.createdAt))}${tr("에 길들인 문장이에요. 지금 다시 읽으니 어때요?")}</p>
     <div class="quote"><p><span class="ul">${esc(q.text)}</span></p>${quoteExtra(q)}</div>
-    <textarea id="lt-text" class="field" rows="3" maxlength="1000" placeholder="그때와 같아도, 달라져도 좋아요"></textarea>
-    <div class="two"><button class="btn ghost" type="button" id="lt-close">닫기</button><button class="btn" type="submit">덧붙이기</button></div>
+    <textarea id="lt-text" class="field" rows="3" maxlength="1000" placeholder="${tr("그때와 같아도, 달라져도 좋아요")}"></textarea>
+    <div class="two"><button class="btn ghost" type="button" id="lt-close">${tr("닫기")}</button><button class="btn" type="submit">${tr("덧붙이기")}</button></div>
   </form>`;
   m.hidden = false; m.dataset.quote = qid; m.dataset.book = q.b.id;
   $("#lt-close").onclick = () => m.hidden = true;
@@ -1308,9 +1337,9 @@ function roseCard(){
   const d = roseDays();
   const state = d <= 2 ? "bloom" : d <= 6 ? "droop" : "wilt";
   const msg = {
-    bloom: ["장미가 활짝 피었어요", roseRevive ? "문장을 다시 읽어 줘서 장미가 살아났어요" : "길들인 문장을 다시 읽을 때마다 장미가 물을 마셔요"],
-    droop: ["장미가 조금 목말라해요", `${d}일째 문장을 다시 읽지 않았어요. 눌러서 하나 꺼내 볼까요?`],
-    wilt: ["장미가 고개를 숙였어요", "길들인 문장 하나만 다시 읽어 주면 다시 피어요"],
+    bloom: [tr("장미가 활짝 피었어요"), roseRevive ? tr("문장을 다시 읽어 줘서 장미가 살아났어요") : tr("길들인 문장을 다시 읽을 때마다 장미가 물을 마셔요")],
+    droop: [tr("장미가 조금 목말라해요"), `${d}${tr("일째 문장을 다시 읽지 않았어요. 눌러서 하나 꺼내 볼까요?")}`],
+    wilt: [tr("장미가 고개를 숙였어요"), tr("길들인 문장 하나만 다시 읽어 주면 다시 피어요")],
   }[state];
   const html = `<button class="rose-card" type="button" data-rose>${roseSvg(state)}<span class="t">${msg[0]}<small>${msg[1]}</small></span></button>`;
   roseRevive = false;
@@ -1322,22 +1351,22 @@ function roseCard(){
 let quoteShift = 0;
 function todayCard(){
   const all = allQuotes().sort((x, y) => (x.createdAt || "").localeCompare(y.createdAt || "") || x.id.localeCompare(y.id));
-  if(!all.length) return `<div class="today empty-today"><div class="row"><span class="tag">오늘의 노을 문장<small>· 길들인 문장 하나</small></span></div>
-    <p>마음에 남은 문장을 길들여 두면,<br>날마다 여기서 하나씩 다시 꺼내 드려요.</p>${PIC_LAMP}</div>`;
+  if(!all.length) return `<div class="today empty-today"><div class="row"><span class="tag">${tr("오늘의 노을 문장")}<small>${tr("· 길들인 문장 하나")}</small></span></div>
+    <p>${tr("마음에 남은 문장을 길들여 두면,")}<br>${tr("날마다 여기서 하나씩 다시 꺼내 드려요.")}</p>${PIC_LAMP}</div>`;
   const d = new Date();
   const q = all[(titleHash(`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`) + quoteShift) % all.length];
   return `<div class="today">
-    <div class="row"><span class="tag">오늘의 노을 문장<small>· 길들인 문장 하나</small></span>
-      ${all.length > 1 ? `<button class="shuffle" type="button" data-shuffle>${ICON_SHUFFLE}다른 문장</button>` : ""}</div>
+    <div class="row"><span class="tag">${tr("오늘의 노을 문장")}<small>${tr("· 길들인 문장 하나")}</small></span>
+      ${all.length > 1 ? `<button class="shuffle" type="button" data-shuffle>${ICON_SHUFFLE}${tr("다른 문장")}</button>` : ""}</div>
     <button class="open" type="button" data-open="${esc(q.b.id)}"><p><span class="ul">${esc(q.text)}</span></p>
-      <span class="src">${esc(q.b.title)}${q.page ? ` · ${esc(fmtPos(q.page, q.b.format))}` : ""}${q.createdAt ? ` · ${fmtDate(q.createdAt)}에 길들임` : ""}</span></button>
-    ${(() => { const n = sunsetCount(); return n ? `<span class="count">${n >= 44 ? "오늘 44번째 노을이에요. 어린 왕자도 이만큼 봤대요." : `오늘 ${n}번째 노을`}</span>` : ""; })()}
+      <span class="src">${esc(q.b.title)}${q.page ? ` · ${esc(fmtPos(q.page, q.b.format))}` : ""}${q.createdAt ? ` · ${fmtDate(q.createdAt)}${tr("에 길들임")}` : ""}</span></button>
+    ${(() => { const n = sunsetCount(); return n ? `<span class="count">${n >= 44 ? tr("오늘 44번째 노을이에요. 어린 왕자도 이만큼 봤대요.") : `${tr("오늘")} ${n}${tr("번째 노을")}`}</span>` : ""; })()}
     <span class="sun" aria-hidden="true"></span>${PIC_LAMP}</div>`;
 }
 
 // ───────────────────────── 서재 ─────────────────────────
 // 정렬: 최근 담은 순(다 읽음 칸은 다 읽은 날 순) / 제목 가나다순 / 지은이순. 마지막 고른 것을 기억
-const SORTS = [["recent", "최근 담은 순"], ["title", "제목 가나다순"], ["author", "지은이순"]];
+const SORTS = [["recent", tr("최근 담은 순")], ["title", tr("제목 가나다순")], ["author", tr("지은이순")]];
 let shelfSort = (() => { try { const v = localStorage.getItem("bt_shelf_sort"); return SORTS.some(x => x[0] === v) ? v : "recent"; } catch { return "recent"; } })();
 const ko = (a, b) => a.localeCompare(b, "ko");
 function sortBooks(list){
@@ -1350,11 +1379,11 @@ function shelfView(){
   const f = FILTERS.find(x => x[0] === shelfFilter);
   const list = sortBooks(books.filter(f[2]));
   const empty = {
-    all: "조종사가 사막에서 어린왕자를 만났듯,<br>첫 책을 만나 보세요.",
-    reading: "지금 읽는 책이 없어요.",
-    want: "서점에서 본 책, 누가 권한 책을<br>여기에 담아 두세요.",
-    done: "다 읽은 책이 여기에 모여요.",
-    rec: "책 화면에서 ‘추천하고 싶어요’를 누르면<br>여기에 모여요.",
+    all: tr("조종사가 사막에서 어린왕자를 만났듯,<br>첫 책을 만나 보세요."),
+    reading: tr("지금 읽는 책이 없어요."),
+    want: tr("서점에서 본 책, 누가 권한 책을<br>여기에 담아 두세요."),
+    done: tr("다 읽은 책이 여기에 모여요."),
+    rec: tr("책 화면에서 ‘추천하고 싶어요’를 누르면<br>여기에 모여요."),
   }[shelfFilter];
   const spot = b => `<button class="spot" type="button" data-open="${esc(b.id)}">${ribbonMark(b)}${growBadge(b)}${cover(b, "fill")}
       <span class="t">${esc(b.title)}</span><span class="s">${shelfFilter === "all" ? STATUS_LABEL[b.status] : esc(b.author)}</span></button>`;
@@ -1365,18 +1394,18 @@ function shelfView(){
   let body;
   if(shelfFilter === "done" && shelfSort === "recent"){
     const years = new Map();
-    list.forEach(b => { const y = b.finishedAt ? new Date(b.finishedAt).getFullYear() + "년" : "날짜 없음"; if(!years.has(y)) years.set(y, []); years.get(y).push(b); });
-    body = [...years].map(([y, bs]) => `<h2 class="year-head">${y}<small>${bs.length}권</small></h2><div class="grid">${bs.map(spot).join("")}</div>`).join("");
+    list.forEach(b => { const y = b.finishedAt ? new Date(b.finishedAt).getFullYear() + tr("년") : tr("날짜 없음"); if(!years.has(y)) years.set(y, []); years.get(y).push(b); });
+    body = [...years].map(([y, bs]) => `<h2 class="year-head">${y}<small>${bs.length}${tr("권")}</small></h2><div class="grid">${bs.map(spot).join("")}</div>`).join("");
   } else body = `<div class="grid">${list.map(spot).join("")}</div>`;
-  return `<div class="page-title"><h1>${titleIcon("nav-shelf")}장미정원</h1>
-    ${books.length ? `<button class="icon-btn" type="button" data-go="#/search" aria-label="찾기">${ICON_SEARCH}</button>` : ""}</div>
-  <p class="page-sub">나의 별에 심은 책들 · 씨앗에서 새싹, 꽃으로</p>
+  return `<div class="page-title"><h1>${titleIcon("nav-shelf")}${tr("장미정원")}</h1>
+    ${books.length ? `<button class="icon-btn" type="button" data-go="#/search" aria-label="${tr("찾기")}">${ICON_SEARCH}</button>` : ""}</div>
+  <p class="page-sub">${tr("나의 별에 심은 책들 · 씨앗에서 새싹, 꽃으로")}</p>
   <div class="shelf-chips"><div class="shelf-tabs" role="tablist">${FILTERS.filter(([k]) => !["ebook", "audio"].includes(k)).map(([k, l, fn]) =>
     `<button class="t-${k}" role="tab" type="button" data-go-replace="#/shelf/${k}" aria-pressed="${k === shelfFilter}"><b>${l}</b><span class="num">${books.filter(fn).length}</span></button>`).join("")}</div></div>
-  ${list.length ? `<div class="shelf-bar">${fmtWrap || `<span class="num">${list.length}권</span>`}
-      <select id="shelf-sort" class="sort" aria-label="정렬">${SORTS.map(([k, l]) => `<option value="${k}"${k === shelfSort ? " selected" : ""}>${k === "recent" && shelfFilter === "done" ? "다 읽은 순" : l}</option>`).join("")}</select></div>
+  ${list.length ? `<div class="shelf-bar">${fmtWrap || `<span class="num">${list.length}${tr("권")}</span>`}
+      <select id="shelf-sort" class="sort" aria-label="${tr("정렬")}">${SORTS.map(([k, l]) => `<option value="${k}"${k === shelfSort ? " selected" : ""}>${k === "recent" && shelfFilter === "done" ? tr("다 읽은 순") : l}</option>`).join("")}</select></div>
     ${body}`
-    : `<div class="empty">${PIC_PLANE(44)}<p>${empty}</p>${["all", "reading", "want"].includes(shelfFilter) ? `<button class="btn" type="button" data-go="#/scan">책 등록하기</button>` : ""}</div>`}`;
+    : `<div class="empty">${PIC_PLANE(44)}<p>${empty}</p>${["all", "reading", "want"].includes(shelfFilter) ? `<button class="btn" type="button" data-go="#/scan">${tr("책 등록하기")}</button>` : ""}</div>`}`;
 }
 
 // 찾기 결과 등에 쓰는 한 줄 책 카드
@@ -1388,8 +1417,8 @@ function rowCard(b){
 // ───────────────────────── 찾기 ─────────────────────────
 let searchQuery = "";
 function searchView(){
-  return `<div class="topbar"><button class="back" type="button" data-back aria-label="뒤로">${ICON_BACK}</button>
-    <label class="searchbar">${ICON_SEARCH}<input id="search-input" type="search" placeholder="제목, 지은이, 문장, 느낌에서 찾기" value="${esc(searchQuery)}" autocomplete="off" enterkeyhint="search"></label></div>
+  return `<div class="topbar"><button class="back" type="button" data-back aria-label="${tr("뒤로")}">${ICON_BACK}</button>
+    <label class="searchbar">${ICON_SEARCH}<input id="search-input" type="search" placeholder="${tr("제목, 지은이, 문장, 느낌에서 찾기")}" value="${esc(searchQuery)}" autocomplete="off" enterkeyhint="search"></label></div>
   <div id="results">${searchResults()}</div>`;
 }
 
@@ -1410,24 +1439,24 @@ function around(text, q){
 function quoteCard(q, hl){
   return `<button class="quote" type="button" data-open="${esc(q.b.id)}"><p>${hl ? highlight(q.text, hl) : esc(q.text)}</p>${quoteExtra(q, true)}
     <div class="src"><span class="book" style="--c:${coverColor(q.b.title)}"><i></i><span>${esc(q.b.title)} · ${esc(q.b.author)}</span></span>
-    <span class="num">${esc(fmtPos(q.page, q.b.format))}${voices.has(q.id) ? `<span class="mv-mark">내 목소리</span>` : ""}</span></div></button>`;
+    <span class="num">${esc(fmtPos(q.page, q.b.format))}${voices.has(q.id) ? `<span class="mv-mark">${tr("내 목소리")}</span>` : ""}</span></div></button>`;
 }
 
 function searchResults(){
   const q = searchQuery.trim();
-  if(!q) return `<div class="empty">${PIC_GLOBE(44)}<p class="hint">지리학자처럼 기록을 뒤져 찾아 드려요.<br>책 제목이나 지은이, 길들인 문장,<br>내가 쓴 느낌 속 단어로 찾아요.</p></div>`;
+  if(!q) return `<div class="empty">${PIC_GLOBE(44)}<p class="hint">${tr("지리학자처럼 기록을 뒤져 찾아 드려요.")}<br>${tr("책 제목이나 지은이, 길들인 문장,")}<br>${tr("내가 쓴 느낌 속 단어로 찾아요.")}</p></div>`;
   const has = v => String(v || "").toLowerCase().includes(q.toLowerCase());
   const bookHits = books.filter(b => has(b.title) || has(b.author) || has(b.publisher));
   const quoteHits = allQuotes().filter(x => has(x.text) || has(x.why) || (x.notes || []).some(n => has(n.text)));
   const feelHits = books.filter(b => has(b.feeling) || has(b.summary));
   const picHits = pictures.filter(p => has(p.title));
   if(!bookHits.length && !quoteHits.length && !feelHits.length && !picHits.length)
-    return `<p class="hint" style="text-align:center;padding:40px 0">‘${esc(q)}’${josa(q, "이", "가")} 들어간 기록이 없어요.</p>`;
+    return `<p class="hint" style="text-align:center;padding:40px 0">‘${esc(q)}’${josa(q, "이", "가")} ${tr("들어간 기록이 없어요.")}</p>`;
   let html = "";
-  if(quoteHits.length) html += `<div class="result-head">길들인 문장<span>${quoteHits.length}</span></div><div class="list">${quoteHits.map(x => quoteCard(x, q)).join("")}</div>`;
-  if(bookHits.length) html += `<div class="result-head">책<span>${bookHits.length}</span></div><div class="list">${bookHits.map(rowCard).join("")}</div>`;
-  if(picHits.length) html += `<div class="result-head">그림 상자<span>${picHits.length}</span></div><div class="pic-grid">${picHits.map(picCard).join("")}</div>`;
-  if(feelHits.length) html += `<div class="result-head">느낌·줄거리<span>${feelHits.length}</span></div><div class="list">${feelHits.map(b =>
+  if(quoteHits.length) html += `<div class="result-head">${tr("길들인 문장")}<span>${quoteHits.length}</span></div><div class="list">${quoteHits.map(x => quoteCard(x, q)).join("")}</div>`;
+  if(bookHits.length) html += `<div class="result-head">${tr("책")}<span>${bookHits.length}</span></div><div class="list">${bookHits.map(rowCard).join("")}</div>`;
+  if(picHits.length) html += `<div class="result-head">${tr("그림 상자")}<span>${picHits.length}</span></div><div class="pic-grid">${picHits.map(picCard).join("")}</div>`;
+  if(feelHits.length) html += `<div class="result-head">${tr("느낌·줄거리")}<span>${feelHits.length}</span></div><div class="list">${feelHits.map(b =>
     `<button class="feel-hit" type="button" data-open="${esc(b.id)}"><strong>${esc(b.title)}</strong><p>${around(has(b.feeling) ? b.feeling : b.summary, q)}</p></button>`).join("")}</div>`;
   return html;
 }
@@ -1436,13 +1465,13 @@ function searchResults(){
 // 내 기록(밑줄, 느낌)을 먼저, 책 정보(줄거리, 작가 소개)는 아래에
 function detailView(b){
   const done = b.status === "done";
-  const dates = b.status === "want" ? `${fmtDate(b.createdAt)} 읽고 싶은 책에 담음`
-    : [b.startedAt && `${fmtDate(b.startedAt)} 시작`, done && b.finishedAt && `${fmtDate(b.finishedAt)} 다 읽음`].filter(Boolean).join("  ·  ");
+  const dates = b.status === "want" ? `${fmtDate(b.createdAt)} ${tr("읽고 싶은 책에 담음")}`
+    : [b.startedAt && `${fmtDate(b.startedAt)} ${tr("시작")}`, done && b.finishedAt && `${fmtDate(b.finishedAt)} ${tr("다 읽음")}`].filter(Boolean).join("  ·  ");
   const longSummary = (b.summary || "").length > 80;
   return `<div class="hero" style="--c:${coverColor(b.title)}">
-    <div class="topbar"><button class="back" type="button" data-back aria-label="뒤로">${ICON_BACK}</button><span style="flex:1"></span>
-      <button class="icon-btn" type="button" data-share aria-label="친구에게 공유">${ICON_SHARE}</button>
-      <button class="icon-btn" type="button" data-go="#/edit/${encodeURIComponent(b.id)}" aria-label="책 정보 수정">${ICON_EDIT}</button></div>
+    <div class="topbar"><button class="back" type="button" data-back aria-label="${tr("뒤로")}">${ICON_BACK}</button><span style="flex:1"></span>
+      <button class="icon-btn" type="button" data-share aria-label="${tr("친구에게 공유")}">${ICON_SHARE}</button>
+      <button class="icon-btn" type="button" data-go="#/edit/${encodeURIComponent(b.id)}" aria-label="${tr("책 정보 수정")}">${ICON_EDIT}</button></div>
     ${cover(b, "lg")}
     <span class="kind">${esc(b.genre)}${b.format !== "paper" ? " · " + FORMAT_LABEL[b.format] : ""}</span>
     <h2>${esc(b.title)}</h2>
@@ -1450,73 +1479,73 @@ function detailView(b){
   </div>
   <div class="controls">
     ${statusSeg("status", b.status)}
-    <button class="recbtn" type="button" data-rec aria-pressed="${b.rec}"><span class="mini"></span>${b.rec ? "추천 목록에 있어요" : "추천하고 싶어요"}</button>
+    <button class="recbtn" type="button" data-rec aria-pressed="${b.rec}"><span class="mini"></span>${b.rec ? tr("추천 목록에 있어요") : tr("추천하고 싶어요")}</button>
   </div>
-  ${isBaobab(b) ? `<div class="bao-note"><div class="top">${PIC_BAOBAB}<span>담아 둔 지 ${Math.floor((Date.now() - new Date(b.createdAt)) / 864e5)}일, 바오밥이 자라기 시작했어요. 지금 읽기 시작할까요, 아니면 뽑아 줄까요?</span></div>
-    <div class="two"><button class="btn sm" type="button" data-status="reading">읽기 시작</button><button class="btn sm ghost" type="button" data-delbook>뽑기</button></div></div>` : ""}
+  ${isBaobab(b) ? `<div class="bao-note"><div class="top">${PIC_BAOBAB}<span>${tr("담아 둔 지")} ${Math.floor((Date.now() - new Date(b.createdAt)) / 864e5)}${tr("일, 바오밥이 자라기 시작했어요. 지금 읽기 시작할까요, 아니면 뽑아 줄까요?")}</span></div>
+    <div class="two"><button class="btn sm" type="button" data-status="reading">${tr("읽기 시작")}</button><button class="btn sm ghost" type="button" data-delbook>${tr("뽑기")}</button></div></div>` : ""}
   ${dates ? `<p class="dates num">${dates}</p>` : ""}
 
-  <section class="block"><div class="block-head"><h3>길들인 문장${b.quotes.length ? `<span>${b.quotes.length}</span>` : ""}</h3>
-    <span class="mv-row">${b.quotes.length && LISTEN_OK() ? `<button class="btn sm line" type="button" data-listenbook>${ICON_PLAY}듣기</button>` : ""}
-    <button class="btn sm soft" type="button" data-quickquote="${esc(b.id)}">${ICON_PEN}문장 길들이기</button></span></div>
+  <section class="block"><div class="block-head"><h3>${tr("길들인 문장")}${b.quotes.length ? `<span>${b.quotes.length}</span>` : ""}</h3>
+    <span class="mv-row">${b.quotes.length && LISTEN_OK() ? `<button class="btn sm line" type="button" data-listenbook>${ICON_PLAY}${tr("듣기")}</button>` : ""}
+    <button class="btn sm soft" type="button" data-quickquote="${esc(b.id)}">${ICON_PEN}${tr("문장 길들이기")}</button></span></div>
     ${b.quotes.length ? `<div class="list">${b.quotes.slice().reverse().map(q => `<div class="quote"><p><span class="ul">${esc(q.text)}</span></p>${quoteExtra(q)}<div class="src">
       <span class="num">${q.page ? esc(fmtPos(q.page, b.format)) + " · " : ""}${q.createdAt ? fmtDate(q.createdAt) : ""}</span>
-      <span class="acts">${REC_OK || voices.has(q.id) ? `<button class="qact" type="button" data-myvoice="${esc(q.id)}">${voices.has(q.id) ? ICON_PLAY + "내 목소리" : ICON_MIC + "목소리"}</button>` : ""}
-      <button class="qact" type="button" data-sendquote="${esc(q.id)}">${ICON_SHARE}보내기</button>
-      <button class="del" type="button" data-delquote="${esc(q.id)}">지우기</button></span></div></div>`).join("")}</div>`
-      : `<p class="hint">읽다가 마음에 남은 문장을 옮겨 적어 보세요.</p>`}
+      <span class="acts">${REC_OK || voices.has(q.id) ? `<button class="qact" type="button" data-myvoice="${esc(q.id)}">${voices.has(q.id) ? ICON_PLAY + tr("내 목소리") : ICON_MIC + tr("목소리")}</button>` : ""}
+      <button class="qact" type="button" data-sendquote="${esc(q.id)}">${ICON_SHARE}${tr("보내기")}</button>
+      <button class="del" type="button" data-delquote="${esc(q.id)}">${tr("지우기")}</button></span></div></div>`).join("")}</div>`
+      : `<p class="hint">${tr("읽다가 마음에 남은 문장을 옮겨 적어 보세요.")}</p>`}
   </section>
 
   ${(() => { const mine = pictures.filter(p => p.bookId === b.id).sort((x, y) => (y.createdAt || "").localeCompare(x.createdAt || ""));
-    return `<section class="block"><div class="block-head"><h3>그림 상자${mine.length ? `<span>${mine.length}</span>` : ""}</h3></div>
-      ${mine.length ? `<div class="pic-grid" style="margin-bottom:10px">${mine.map(picCard).join("")}</div>` : `<p class="hint" style="margin-bottom:10px">이 책에서 떠오른 장면을 그리거나, 책 속 그림을 담아 보세요.</p>`}
+    return `<section class="block"><div class="block-head"><h3>${tr("그림 상자")}${mine.length ? `<span>${mine.length}</span>` : ""}</h3></div>
+      ${mine.length ? `<div class="pic-grid" style="margin-bottom:10px">${mine.map(picCard).join("")}</div>` : `<p class="hint" style="margin-bottom:10px">${tr("이 책에서 떠오른 장면을 그리거나, 책 속 그림을 담아 보세요.")}</p>`}
       ${addPicButtons(b.id)}</section>`; })()}
-  <section class="block"><div class="block-head"><h3>느낌</h3><span class="side" id="feel-state"></span></div>
-    <textarea id="feel" class="feel" data-feel placeholder="이 책을 읽고 든 생각을 자유롭게 적어 보세요.">${esc(b.feeling)}</textarea>
+  <section class="block"><div class="block-head"><h3>${tr("느낌")}</h3><span class="side" id="feel-state"></span></div>
+    <textarea id="feel" class="feel" data-feel placeholder="${tr("이 책을 읽고 든 생각을 자유롭게 적어 보세요.")}">${esc(b.feeling)}</textarea>
   </section>
 
-  ${b.summary ? `<section class="block"><div class="block-head"><h3>책 소개</h3>${longSummary ? `<button class="linkbtn muted" type="button" data-more>${summaryOpen ? "접기" : "더 보기"}</button>` : ""}</div>
+  ${b.summary ? `<section class="block"><div class="block-head"><h3>${tr("책 소개")}</h3>${longSummary ? `<button class="linkbtn muted" type="button" data-more>${summaryOpen ? tr("접기") : tr("더 보기")}</button>` : ""}</div>
     <p class="summary ${summaryOpen || !longSummary ? "" : "clamp"}">${esc(b.summary)}</p></section>` : ""}
 
-  ${b.authorBio ? `<section class="block"><div class="block-head"><h3>작가 소개</h3></div>
+  ${b.authorBio ? `<section class="block"><div class="block-head"><h3>${tr("작가 소개")}</h3></div>
     <div class="author"><div class="avatar">${esc((b.author || "?")[0])}</div><div class="t"><strong>${esc(b.author)}</strong><span>${esc(b.authorBio)}</span>
-      ${b.authorBioUrl ? `<a class="wiki" href="${esc(b.authorBioUrl)}" target="_blank" rel="noopener">위키백과에서 가져옴 ↗</a>` : ""}</div></div></section>`
-    : b.author ? `<section class="block"><div class="block-head"><h3>작가 소개</h3></div>
-    <p class="hint">아직 작가 소개가 없어요. <button class="linkbtn" type="button" data-findbio>위키백과에서 찾아보기</button></p></section>` : ""}
+      ${b.authorBioUrl ? `<a class="wiki" href="${esc(b.authorBioUrl)}" target="_blank" rel="noopener">${tr("위키백과에서 가져옴 ↗")}</a>` : ""}</div></div></section>`
+    : b.author ? `<section class="block"><div class="block-head"><h3>${tr("작가 소개")}</h3></div>
+    <p class="hint">${tr("아직 작가 소개가 없어요.")} <button class="linkbtn" type="button" data-findbio>${tr("위키백과에서 찾아보기")}</button></p></section>` : ""}
 
-  <p style="text-align:center;margin-top:36px"><button class="linkbtn muted" type="button" data-delbook>이 책 지우기</button></p>`;
+  <p style="text-align:center;margin-top:36px"><button class="linkbtn muted" type="button" data-delbook>${tr("이 책 지우기")}</button></p>`;
 }
 
 // 밑줄 긋기 창: 홈과 책 화면 어디서든 바로 쓸 수 있게 아래에서 올라오는 창으로
 function openQuoteSheet(b){
   const m = $("#modal");
-  m.innerHTML = `<form class="sheet" role="dialog" aria-modal="true" aria-label="문장 길들이기" data-quickform>
-    <h2>문장 길들이기 <small style="font-size:13px;font-weight:500;color:var(--text-3)">(밑줄 긋기)</small></h2>
+  m.innerHTML = `<form class="sheet" role="dialog" aria-modal="true" aria-label="${tr("문장 길들이기")}" data-quickform>
+    <h2>${tr("문장 길들이기")} <small style="font-size:13px;font-weight:500;color:var(--text-3)">${tr("(밑줄 긋기)")}</small></h2>
     <p class="hint" style="margin-top:-10px">${esc(b.title)}</p>
     <div class="q-tools${VOICE_OK ? "" : " one"}">
-      <button class="btn line" type="button" id="ocr-pick">${ICON_CAMERA}${VOICE_OK ? "사진으로" : "사진에서 글자 가져오기"}</button>
-      ${VOICE_OK ? `<button class="btn line" type="button" id="voice-btn" aria-pressed="false">${ICON_MIC}읽어서 받아쓰기</button>` : ""}</div>
+      <button class="btn line" type="button" id="ocr-pick">${ICON_CAMERA}${VOICE_OK ? tr("사진으로") : tr("사진에서 글자 가져오기")}</button>
+      ${VOICE_OK ? `<button class="btn line" type="button" id="voice-btn" aria-pressed="false">${ICON_MIC}${tr("읽어서 받아쓰기")}</button>` : ""}</div>
     <div id="voice-area" class="voice" hidden role="status"><span class="ears">${titleIcon("nav-quotes", 24)}</span>
-      <span><span id="voice-msg">여우가 귀 기울여 듣고 있어요. 길들일 문장을 또박또박 읽어 주세요.</span>
-      <small>말한 내용은 글자로 바꾸려고 구글(아이폰은 애플) 음성 인식을 거쳐요. 목소리는 앱에 남기지 않아요.</small></span></div>
+      <span><span id="voice-msg">${tr("여우가 귀 기울여 듣고 있어요. 길들일 문장을 또박또박 읽어 주세요.")}</span>
+      <small>${tr("말한 내용은 글자로 바꾸려고 구글(아이폰은 애플) 음성 인식을 거쳐요. 목소리는 앱에 남기지 않아요.")}</small></span></div>
     <input id="ocr-file" type="file" accept="image/*" capture="environment" hidden>
     <div id="ocr-area" class="ocr" hidden>
       <p class="hint" id="ocr-hint"></p>
-      <div class="crop-wrap"><div class="crop" id="crop"><img id="crop-img" alt="찍은 책 페이지"><div class="ocr-lines" id="ocr-lines"></div><div class="sel" id="crop-sel" hidden>
+      <div class="crop-wrap"><div class="crop" id="crop"><img id="crop-img" alt="${tr("찍은 책 페이지")}"><div class="ocr-lines" id="ocr-lines"></div><div class="sel" id="crop-sel" hidden>
         ${["nw", "n", "ne", "e", "se", "s", "sw", "w"].map(h => `<span class="h h-${h}" data-h="${h}"></span>`).join("")}</div></div></div>
-      <div class="turn-row"><button class="btn sm ghost" type="button" id="ocr-left">↺ 왼쪽으로 돌리기</button><button class="btn sm ghost" type="button" id="ocr-right">오른쪽으로 돌리기 ↻</button></div>
-      <div class="two"><button class="btn ghost" type="button" id="ocr-retake">다시 찍기</button><button class="btn" type="button" id="ocr-read">이 부분 읽기</button></div>
-      <button class="linkbtn muted" type="button" id="ocr-mode">네모로 직접 고르기</button>
+      <div class="turn-row"><button class="btn sm ghost" type="button" id="ocr-left">${tr("↺ 왼쪽으로 돌리기")}</button><button class="btn sm ghost" type="button" id="ocr-right">${tr("오른쪽으로 돌리기 ↻")}</button></div>
+      <div class="two"><button class="btn ghost" type="button" id="ocr-retake">${tr("다시 찍기")}</button><button class="btn" type="button" id="ocr-read">${tr("이 부분 읽기")}</button></div>
+      <button class="linkbtn muted" type="button" id="ocr-mode">${tr("네모로 직접 고르기")}</button>
       <p class="hint" id="ocr-status" role="status"></p>
     </div>
-    <textarea id="qq-text" rows="4" placeholder="마음에 남은 문장을 옮겨 적어 보세요"></textarea>
+    <textarea id="qq-text" rows="4" placeholder="${tr("마음에 남은 문장을 옮겨 적어 보세요")}"></textarea>
     <div class="fox-ask"><span class="q">${titleIcon("nav-quotes", 18)}<span id="qq-whyq">${esc(foxQuestion())}</span>
-      <button class="re" type="button" id="qq-reask">다른 질문</button></span>
-      <textarea id="qq-why" rows="2" maxlength="500" placeholder="한 줄이면 충분해요 (안 써도 돼요)"></textarea></div>
+      <button class="re" type="button" id="qq-reask">${tr("다른 질문")}</button></span>
+      <textarea id="qq-why" rows="2" maxlength="500" placeholder="${tr("한 줄이면 충분해요 (안 써도 돼요)")}"></textarea></div>
     ${REC_OK ? `<div class="my-voice" id="mv"></div>` : ""}
-    <div class="qpage-row"><input id="qq-page" class="field num" type="text" inputmode="${POS_INPUT[b.format]?.mode || "numeric"}" placeholder="${POS_INPUT[b.format]?.ph || "쪽"}" maxlength="20">
-      <button class="btn" type="submit" style="flex:1">저장</button></div>
-    <button class="linkbtn muted" type="button" id="qq-close">닫기</button>
+    <div class="qpage-row"><input id="qq-page" class="field num" type="text" inputmode="${POS_INPUT[b.format]?.mode || "numeric"}" placeholder="${POS_INPUT[b.format]?.ph || tr("쪽")}" maxlength="20">
+      <button class="btn" type="submit" style="flex:1">${tr("저장")}</button></div>
+    <button class="linkbtn muted" type="button" id="qq-close">${tr("닫기")}</button>
   </form>`;
   m.hidden = false;
   m.dataset.book = b.id;
@@ -1549,21 +1578,21 @@ function myVoiceBox(el, init){
   const stopPlay = () => { if(audio){ const a = audio; audio = null; a.pause(); URL.revokeObjectURL(a.src); } };
   const draw = msg => {
     el.innerHTML = box.blob
-      ? `<div class="mv-row"><button class="btn sm soft" type="button" data-mv="play">${audio ? ICON_PAUSE + "멈추기" : ICON_PLAY + "내 목소리 듣기"}</button>
+      ? `<div class="mv-row"><button class="btn sm soft" type="button" data-mv="play">${audio ? ICON_PAUSE + tr("멈추기") : ICON_PLAY + tr("내 목소리 듣기")}</button>
           <span class="hint num">${fmtSec(box.dur || 0)}</span><span style="flex:1"></span>
-          ${REC_OK ? `<button class="linkbtn muted" type="button" data-mv="rec">다시 녹음</button>` : ""}<button class="linkbtn muted" type="button" data-mv="del">지우기</button></div>`
-      : `<button class="btn line" type="button" data-mv="rec">${ICON_MIC}내 목소리로 남기기<small>3분까지</small></button>`;
+          ${REC_OK ? `<button class="linkbtn muted" type="button" data-mv="rec">${tr("다시 녹음")}</button>` : ""}<button class="linkbtn muted" type="button" data-mv="del">${tr("지우기")}</button></div>`
+      : `<button class="btn line" type="button" data-mv="rec">${ICON_MIC}${tr("내 목소리로 남기기")}<small>${tr("3분까지")}</small></button>`;
     if(msg) el.insertAdjacentHTML("beforeend", `<p class="hint">${msg}</p>`);
   };
   const start = async () => {
     stopPlay(); stopDictation(); await stopRecord();
     let stream;
     try { stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true}}); }
-    catch(e){ return draw(e && e.name === "NotAllowedError" ? "마이크를 쓸 수 있게 허락해 주세요. (브라우저 주소창 옆 자물쇠 → 마이크)" : "마이크를 찾지 못했어요."); }
+    catch(e){ return draw(e && e.name === "NotAllowedError" ? tr("마이크를 쓸 수 있게 허락해 주세요. (브라우저 주소창 옆 자물쇠 → 마이크)") : tr("마이크를 찾지 못했어요.")); }
     const mime = recMime();
     let mr;
     try { mr = new MediaRecorder(stream, {...(mime ? {mimeType: mime} : {}), audioBitsPerSecond: 48000}); }
-    catch { stream.getTracks().forEach(t => t.stop()); return draw("이 폰에서는 녹음을 시작하지 못했어요."); }
+    catch { stream.getTracks().forEach(t => t.stop()); return draw(tr("이 폰에서는 녹음을 시작하지 못했어요.")); }
     const chunks = [], t0 = Date.now();
     let tick = 0, cap = 0;
     mr.ondataavailable = e => { if(e.data && e.data.size) chunks.push(e.data); };
@@ -1576,12 +1605,12 @@ function myVoiceBox(el, init){
       const dur = Math.min(REC_MAX, (Date.now() - t0) / 1000);
       const blob = new Blob(chunks, {type: mr.mimeType || mime || "audio/webm"});
       if(blob.size && dur >= 1){ Object.assign(box, {blob, dur, dirty: true}); draw(); }
-      else draw("너무 짧아요. 다시 눌러 녹음해 주세요.");
+      else draw(tr("너무 짧아요. 다시 눌러 녹음해 주세요."));
     };
     recNow = {mr, stop};
     mr.start(1000);
-    el.innerHTML = `<div class="mv-rec" role="status"><i></i><span class="num" id="mv-time">0:00 / 3:00</span><button class="btn sm" type="button" data-mv="stop">멈추기</button></div>
-      <p class="hint">문장을 천천히 읽어 주세요. 3분이 되면 저절로 멈춰요.</p>`;
+    el.innerHTML = `<div class="mv-rec" role="status"><i></i><span class="num" id="mv-time">0:00 / 3:00</span><button class="btn sm" type="button" data-mv="stop">${tr("멈추기")}</button></div>
+      <p class="hint">${tr("문장을 천천히 읽어 주세요. 3분이 되면 저절로 멈춰요.")}</p>`;
     tick = setInterval(() => { const x = el.querySelector("#mv-time"); if(x) x.textContent = `${fmtSec((Date.now() - t0) / 1000)} / 3:00`; }, 500);
     cap = setTimeout(stop, REC_MAX * 1000);
   };
@@ -1595,7 +1624,7 @@ function myVoiceBox(el, init){
       if(audio){ stopPlay(); return draw(); }
       audio = new Audio(URL.createObjectURL(box.blob));
       audio.onended = () => { stopPlay(); draw(); };
-      audio.play().catch(() => { stopPlay(); draw("소리를 틀지 못했어요."); });
+      audio.play().catch(() => { stopPlay(); draw(tr("소리를 틀지 못했어요.")); });
       draw();
     }
   };
@@ -1606,14 +1635,14 @@ function myVoiceBox(el, init){
 // 이미 길들인 문장에 목소리를 남기거나 바꾸는 창
 function openVoiceSheet(b, q){
   const m = $("#modal");
-  m.innerHTML = `<form class="sheet" role="dialog" aria-modal="true" aria-label="내 목소리로 남기기" data-voiceform>
-    <h2>내 목소리로 남기기</h2>
+  m.innerHTML = `<form class="sheet" role="dialog" aria-modal="true" aria-label="${tr("내 목소리로 남기기")}" data-voiceform>
+    <h2>${tr("내 목소리로 남기기")}</h2>
     <p class="hint" style="margin-top:-10px">${esc(b.title)}${q.page ? " · " + esc(fmtPos(q.page, b.format)) : ""}</p>
     <div class="quote"><p><span class="ul">${esc(q.text)}</span></p></div>
     <div class="my-voice" id="mv"></div>
-    <p class="hint">녹음은 이 폰 안에만 저장돼요. 서버로 보내지 않아요.</p>
-    <button class="btn wide" type="submit">저장</button>
-    <button class="linkbtn muted" type="button" id="vs-close">닫기</button>
+    <p class="hint">${tr("녹음은 이 폰 안에만 저장돼요. 서버로 보내지 않아요.")}</p>
+    <button class="btn wide" type="submit">${tr("저장")}</button>
+    <button class="linkbtn muted" type="button" id="vs-close">${tr("닫기")}</button>
   </form>`;
   m.hidden = false; m.dataset.book = b.id; m.dataset.quote = q.id;
   mvBox = myVoiceBox($("#mv"), voices.get(q.id));
@@ -1678,7 +1707,7 @@ async function runListen(){
   while(listen === L && L.token === token && L.i < L.list.length){
     const q = L.list[L.i];
     drawListen();
-    if(L.i === L.from || L.list[L.i - 1].b.id !== q.b.id) await speakText(L, `${q.b.title}에서.`, token);
+    if(L.i === L.from || L.list[L.i - 1].b.id !== q.b.id) await speakText(L, `${q.b.title}${tr("에서.")}`, token);
     if(listen !== L || L.token !== token) return;
     const v = voices.get(q.id);
     if(v && v.blob) await playBlob(L, v.blob, token); else await speakText(L, q.text, token);
@@ -1693,19 +1722,19 @@ async function runListen(){
 function drawListen(){
   const L = listen, m = $("#modal"); if(!L || m.hidden) return;
   const q = L.list[L.i], v = voices.get(q.id);
-  m.innerHTML = `<div class="sheet listen-sheet" role="dialog" aria-modal="true" aria-label="이어서 듣기">
-    <div class="ls-top"><span>이어서 듣기${L.title ? " · " + esc(L.title) : ""}</span><span class="num">${L.i + 1} / ${L.list.length}</span></div>
+  m.innerHTML = `<div class="sheet listen-sheet" role="dialog" aria-modal="true" aria-label="${tr("이어서 듣기")}">
+    <div class="ls-top"><span>${tr("이어서 듣기")}${L.title ? " · " + esc(L.title) : ""}</span><span class="num">${L.i + 1} / ${L.list.length}</span></div>
     <p class="ls-q"><span class="ul">${esc(q.text)}</span></p>
     <span class="ls-src">『${esc(q.b.title)}』 ${esc(q.b.author)}${q.page ? ` · ${esc(fmtPos(q.page, q.b.format))}` : ""}<br>
-      <span class="ls-who${v ? " me" : ""}">${v ? "내 목소리" : "읽어 주는 목소리"}</span></span>
+      <span class="ls-who${v ? " me" : ""}">${v ? tr("내 목소리") : tr("읽어 주는 목소리")}</span></span>
     <div class="ls-ctl">
-      <button type="button" id="ls-prev" aria-label="앞 문장"${L.i ? "" : " disabled"}>${svg('<path d="M6 5v14M19 5l-10 7 10 7z"/>', 20, 2)}</button>
-      <button type="button" class="big" id="ls-play" aria-label="${L.playing ? "멈추기" : "듣기"}">${L.playing ? svg('<path d="M8 5v14M16 5v14"/>', 26, 3.2) : svg('<path d="M8 5v14l11-7z" fill="currentColor"/>', 26, 1.6)}</button>
-      <button type="button" id="ls-next" aria-label="다음 문장"${L.i + 1 < L.list.length ? "" : " disabled"}>${svg('<path d="M18 5v14M5 5l10 7-10 7z"/>', 20, 2)}</button>
+      <button type="button" id="ls-prev" aria-label="${tr("앞 문장")}"${L.i ? "" : " disabled"}>${svg('<path d="M6 5v14M19 5l-10 7 10 7z"/>', 20, 2)}</button>
+      <button type="button" class="big" id="ls-play" aria-label="${L.playing ? tr("멈추기") : tr("듣기")}">${L.playing ? svg('<path d="M8 5v14M16 5v14"/>', 26, 3.2) : svg('<path d="M8 5v14l11-7z" fill="currentColor"/>', 26, 1.6)}</button>
+      <button type="button" id="ls-next" aria-label="${tr("다음 문장")}"${L.i + 1 < L.list.length ? "" : " disabled"}>${svg('<path d="M18 5v14M5 5l10 7-10 7z"/>', 20, 2)}</button>
     </div>
-    <div class="ls-speed">빠르기 ${LISTEN_SPEEDS.map(x => `<button type="button" data-lspeed="${x}" aria-pressed="${x === L.speed}">${x === 1 ? "보통" : x < 1 ? "천천히" : "빠르게"}</button>`).join("")}</div>
-    ${L.ended ? `<p class="hint">마지막 문장까지 들었어요.</p>` : `<p class="hint">듣는 동안 화면을 켜 두세요. 화면이 꺼지면 멈출 수 있어요.</p>`}
-    <button class="linkbtn muted" type="button" id="ls-close">닫기</button>
+    <div class="ls-speed">${tr("빠르기")} ${LISTEN_SPEEDS.map(x => `<button type="button" data-lspeed="${x}" aria-pressed="${x === L.speed}">${x === 1 ? tr("보통") : x < 1 ? tr("천천히") : tr("빠르게")}</button>`).join("")}</div>
+    ${L.ended ? `<p class="hint">${tr("마지막 문장까지 들었어요.")}</p>` : `<p class="hint">${tr("듣는 동안 화면을 켜 두세요. 화면이 꺼지면 멈출 수 있어요.")}</p>`}
+    <button class="linkbtn muted" type="button" id="ls-close">${tr("닫기")}</button>
   </div>`;
   $("#ls-close").onclick = () => { stopListen(); m.hidden = true; };
   $("#ls-play").onclick = () => {
@@ -1722,7 +1751,7 @@ function drawListen(){
 }
 function openListen(list, title = ""){
   if(!list.length) return;
-  if(!TTS_OK && !list.some(q => voices.has(q.id))) return toast("이 폰에서는 읽어 주기를 쓸 수 없어요");
+  if(!TTS_OK && !list.some(q => voices.has(q.id))) return toast(tr("이 폰에서는 읽어 주기를 쓸 수 없어요"));
   stopVoice();
   listen = {list, i: 0, from: 0, speed: listenSpeed(), token: 0, playing: false, ended: false, audio: null, title};
   $("#modal").hidden = false;
@@ -1759,7 +1788,7 @@ function stopVoice(){ stopDictation(); stopRecord(); stopListen(); }
 function setupVoice(){
   const btn = $("#voice-btn"); if(!btn) return;
   const area = $("#voice-area"), msg = $("#voice-msg"), ta = $("#qq-text");
-  const setOn = on => { btn.setAttribute("aria-pressed", on); btn.innerHTML = `${ICON_MIC}${on ? "멈추기" : "읽어서 받아쓰기"}`; area.classList.toggle("on", on); };
+  const setOn = on => { btn.setAttribute("aria-pressed", on); btn.innerHTML = `${ICON_MIC}${on ? tr("멈추기") : tr("읽어서 받아쓰기")}`; area.classList.toggle("on", on); };
   btn.onclick = () => {
     if(voiceRec){ stopDictation(); return; }
     stopRecord();
@@ -1784,20 +1813,20 @@ function setupVoice(){
       ta.value = base + heard;
     };
     rec.onerror = e => {
-      msg.textContent = {"not-allowed": "마이크를 쓸 수 있게 허락해 주세요. (브라우저 주소창 옆 자물쇠 → 마이크)",
-        "service-not-allowed": "이 브라우저에서는 받아쓰기를 쓸 수 없어요. 자판의 마이크를 써 주세요.",
-        "network": "인터넷이 연결되면 다시 해 보세요.", "no-speech": "목소리가 들리지 않았어요. 다시 눌러서 읽어 주세요.",
-        "audio-capture": "마이크를 찾지 못했어요."}[e.error] || "받아쓰기가 멈췄어요. 다시 눌러 주세요.";
+      msg.textContent = {"not-allowed": tr("마이크를 쓸 수 있게 허락해 주세요. (브라우저 주소창 옆 자물쇠 → 마이크)"),
+        "service-not-allowed": tr("이 브라우저에서는 받아쓰기를 쓸 수 없어요. 자판의 마이크를 써 주세요."),
+        "network": tr("인터넷이 연결되면 다시 해 보세요."), "no-speech": tr("목소리가 들리지 않았어요. 다시 눌러서 읽어 주세요."),
+        "audio-capture": tr("마이크를 찾지 못했어요.")}[e.error] || tr("받아쓰기가 멈췄어요. 다시 눌러 주세요.");
     };
     rec.onend = () => {
       if(voiceRec === rec) voiceRec = null;
       setOn(false);
       ta.value = ta.value.trim();
-      if(heard && !/허락|인터넷|들리지|찾지|쓸 수 없/.test(msg.textContent)) msg.textContent = "다 받아 적었어요. 틀린 글자를 고친 뒤 저장해 주세요.";
+      if(heard && !/허락|인터넷|들리지|찾지|쓸 수 없/.test(msg.textContent)) msg.textContent = tr("다 받아 적었어요. 틀린 글자를 고친 뒤 저장해 주세요.");
     };
-    msg.textContent = "여우가 귀 기울여 듣고 있어요. 길들일 문장을 또박또박 읽어 주세요.";
+    msg.textContent = tr("여우가 귀 기울여 듣고 있어요. 길들일 문장을 또박또박 읽어 주세요.");
     area.hidden = false; setOn(true); voiceRec = rec;
-    try { rec.start(); } catch { voiceRec = null; setOn(false); msg.textContent = "받아쓰기를 시작하지 못했어요. 다시 눌러 주세요."; }
+    try { rec.start(); } catch { voiceRec = null; setOn(false); msg.textContent = tr("받아쓰기를 시작하지 못했어요. 다시 눌러 주세요."); }
   };
 }
 
@@ -1931,11 +1960,11 @@ function setupOcr(){
 
   const progress = () => {
     const firstTime = !ocrWorkerP;
-    status.textContent = firstTime ? "글자 인식 준비 중이에요. 처음 한 번만 조금 걸려요…" : "글자를 읽는 중…";
+    status.textContent = firstTime ? tr("글자 인식 준비 중이에요. 처음 한 번만 조금 걸려요…") : tr("글자를 읽는 중…");
     ocrLog = m => {
       const pct = Math.round((m.progress || 0) * 100);
-      if(/recogniz/.test(m.status)) status.textContent = `글자를 읽는 중… ${pct}%`;
-      else if(/load|download|initializ/.test(m.status)) status.textContent = `글자 인식 준비 중… ${pct}%`;
+      if(/recogniz/.test(m.status)) status.textContent = `${tr("글자를 읽는 중…")} ${pct}%`;
+      else if(/load|download|initializ/.test(m.status)) status.textContent = `${tr("글자 인식 준비 중…")} ${pct}%`;
     };
   };
   // 사진(또는 그 일부)을 흑백으로 또렷하게, 글자가 작으면 키워서 읽는다
@@ -1960,7 +1989,7 @@ function setupOcr(){
   const drawLines = () => {
     linesEl.innerHTML = lines.map((l, i) => `<button type="button" class="ocr-line${l.low ? " low" : ""}" data-line="${i}" aria-pressed="${picked.has(i)}"
       aria-label="${esc(lineText(l))}" style="left:${(l.x * 100).toFixed(2)}%;top:${(l.y * 100).toFixed(2)}%;width:${(l.w * 100).toFixed(2)}%;height:${(l.h * 100).toFixed(2)}%"></button>`).join("");
-    readBtn.textContent = picked.size ? `고른 ${picked.size}줄 넣기` : "줄을 골라 주세요";
+    readBtn.textContent = picked.size ? `${tr("고른")} ${picked.size}${tr("줄 넣기")}` : tr("줄을 골라 주세요");
     readBtn.disabled = !picked.size;
   };
   const setMode = m => {
@@ -1969,13 +1998,13 @@ function setupOcr(){
     linesEl.hidden = m !== "lines";
     if(m === "lines"){
       cropper.stop();
-      hint.textContent = "마음에 드는 줄을 톡톡 눌러 주세요. 손가락으로 쭉 끌면 여러 줄이 한 번에 골라져요.";
-      modeBtn.textContent = "네모로 직접 고르기";
+      hint.textContent = tr("마음에 드는 줄을 톡톡 눌러 주세요. 손가락으로 쭉 끌면 여러 줄이 한 번에 골라져요.");
+      modeBtn.textContent = tr("네모로 직접 고르기");
       drawLines();
     } else {
-      hint.textContent = "네모의 동그란 손잡이를 끌어서 밑줄 친 부분에 맞춰 주세요. 네모 안쪽을 끌면 통째로 옮겨져요.";
-      modeBtn.textContent = "줄 고르기로 돌아가기";
-      readBtn.textContent = "이 부분 읽기"; readBtn.disabled = false;
+      hint.textContent = tr("네모의 동그란 손잡이를 끌어서 밑줄 친 부분에 맞춰 주세요. 네모 안쪽을 끌면 통째로 옮겨져요.");
+      modeBtn.textContent = tr("줄 고르기로 돌아가기");
+      readBtn.textContent = tr("이 부분 읽기"); readBtn.disabled = false;
       status.textContent = "";
       cropper.start(BOX0);
     }
@@ -1991,7 +2020,7 @@ function setupOcr(){
     const my = ++runId;
     lines = []; picked = new Set();
     linesEl.innerHTML = `<span class="ocr-scan"></span>`;
-    readBtn.textContent = "읽는 중…"; readBtn.disabled = true;
+    readBtn.textContent = tr("읽는 중…"); readBtn.disabled = true;
     progress();
     try {
       const c = prep({x: 0, y: 0, w: photo.width, h: photo.height});
@@ -2008,18 +2037,18 @@ function setupOcr(){
         });
       if(!lines.length){
         linesEl.innerHTML = "";
-        status.textContent = "글줄을 찾지 못했어요. 밝은 곳에서 글자가 크게 나오게 다시 찍거나, 아래 '네모로 직접 고르기'를 써 보세요.";
-        readBtn.textContent = "줄을 골라 주세요";
+        status.textContent = tr("글줄을 찾지 못했어요. 밝은 곳에서 글자가 크게 나오게 다시 찍거나, 아래 '네모로 직접 고르기'를 써 보세요.");
+        readBtn.textContent = tr("줄을 골라 주세요");
         return;
       }
-      status.textContent = lines.some(l => l.low) ? "흐린 칸은 잘 안 읽힌 줄이에요. 넣은 뒤 틀린 글자를 고쳐 주세요." : "";
+      status.textContent = lines.some(l => l.low) ? tr("흐린 칸은 잘 안 읽힌 줄이에요. 넣은 뒤 틀린 글자를 고쳐 주세요.") : "";
       drawLines();
     } catch(e){
       console.error(e);
       if(my !== runId) return;
       linesEl.innerHTML = "";
-      status.textContent = "글자 인식을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.";
-      readBtn.textContent = "줄을 골라 주세요";
+      status.textContent = tr("글자 인식을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.");
+      readBtn.textContent = tr("줄을 골라 주세요");
     } finally { if(my === runId) ocrLog = null; }
   }
 
@@ -2040,7 +2069,7 @@ function setupOcr(){
   file.onchange = async () => {
     const f = file.files[0]; file.value = ""; if(!f) return;
     try { photo = await createImageBitmap(f, {imageOrientation: "from-image"}); }
-    catch { return toast("사진을 열지 못했어요"); }
+    catch { return toast(tr("사진을 열지 못했어요")); }
     if(img.src) URL.revokeObjectURL(img.src);
     sel.hidden = true; status.textContent = ""; lines = []; picked = new Set(); linesEl.innerHTML = "";
     img.onload = () => { setMode(mode); if(mode === "lines") readPage(); };
@@ -2067,7 +2096,7 @@ function setupOcr(){
       if(!picked.size) return;
       const text = cleanOcr([...picked].sort((a, b) => a - b).map(i => lines[i].text).join("\n"));
       putText(text);
-      toast([...picked].some(i => lines[i].low) ? "흐린 줄은 글자가 틀렸을 수 있어요. 고쳐 주세요" : "글자를 넣었어요. 틀린 곳을 고쳐 주세요");
+      toast([...picked].some(i => lines[i].low) ? tr("흐린 줄은 글자가 틀렸을 수 있어요. 고쳐 주세요") : tr("글자를 넣었어요. 틀린 곳을 고쳐 주세요"));
       return;
     }
     readBox();
@@ -2087,12 +2116,12 @@ function setupOcr(){
       const ls = (data.blocks || []).flatMap(bl => bl.paragraphs.flatMap(p => p.lines));
       const good = ls.filter(l => l.confidence >= 60 && /[가-힣A-Za-z0-9]{2}/.test(l.text));
       const text = cleanOcr(ls.length ? good.map(l => l.text).join("\n") : data.text);
-      if(!text){ status.textContent = "글자를 찾지 못했어요. 네모가 글자 줄을 자르지 않게 넉넉히 고르거나, 밝은 곳에서 다시 찍어 보세요."; return; }
+      if(!text){ status.textContent = tr("글자를 찾지 못했어요. 네모가 글자 줄을 자르지 않게 넉넉히 고르거나, 밝은 곳에서 다시 찍어 보세요."); return; }
       putText(text);
-      toast(good.length < ls.length ? "잘려서 못 읽은 줄은 뺐어요. 틀린 곳을 고쳐 주세요" : "글자를 넣었어요. 틀린 곳을 고쳐 주세요");
+      toast(good.length < ls.length ? tr("잘려서 못 읽은 줄은 뺐어요. 틀린 곳을 고쳐 주세요") : tr("글자를 넣었어요. 틀린 곳을 고쳐 주세요"));
     } catch(e){
       console.error(e);
-      status.textContent = "글자 인식을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.";
+      status.textContent = tr("글자 인식을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.");
     } finally { readBtn.disabled = false; ocrLog = null; }
   }
 }
@@ -2103,7 +2132,7 @@ function waysBar(cur){
     ? `<div class="way on">${label}<small>${sub}</small></div>`
     : `<button class="way" type="button" data-go-replace="${hash}">${label}<small>${sub}</small></button>`;
   // 2026-12-08 형 결정: '제목 검색'과 '직접 입력'을 하나로(직접 입력 칸이 제목으로 책을 찾아 주므로). 옛 #/lookup 주소는 #/add로 보냄
-  return `<div class="ways">${way("scan", "바코드", "찍어서 등록", "#/scan")}${way("manual", "제목으로 찾기", "전자책·오디오북도", "#/add")}</div>`;
+  return `<div class="ways">${way("scan", tr("바코드"), tr("찍어서 등록"), "#/scan")}${way("manual", tr("제목으로 찾기"), tr("전자책·오디오북도"), "#/add")}</div>`;
 }
 
 // ───────────────────────── 바코드로 등록 ─────────────────────────
@@ -2120,24 +2149,24 @@ function loadZXing(){
 }
 
 function scanView(){
-  return `<div class="topbar"><button class="back" type="button" data-back aria-label="뒤로">${ICON_BACK}</button><h1>${titleIcon("nav-add", 24)}씨앗 심기</h1></div>
+  return `<div class="topbar"><button class="back" type="button" data-back aria-label="${tr("뒤로")}">${ICON_BACK}</button><h1>${titleIcon("nav-add", 24)}${tr("씨앗 심기")}</h1></div>
   ${waysBar("scan")}
-  <p class="page-sub" style="margin:-4px 0 12px;justify-content:center">${PIC_ABACUS}상인의 주판처럼 빠르게, 바코드를 네모에 비춰 주세요</p>
+  <p class="page-sub" style="margin:-4px 0 12px;justify-content:center">${PIC_ABACUS}${tr("상인의 주판처럼 빠르게, 바코드를 네모에 비춰 주세요")}</p>
   <div class="scanner">${canCamera
-    ? `<video id="scan-video" playsinline muted></video><div class="scan-frame"></div><div class="scan-msg" id="scan-msg">카메라를 켜는 중…</div>
-       <div class="scan-help" id="scan-help" hidden><b>잘 안 읽히네요</b><span>숫자 13자리를 넣어 주세요</span>
-         <button class="btn" type="button" data-typeisbn>숫자 넣기</button></div>
-       <button class="torch" id="scan-torch" type="button" aria-pressed="false" aria-label="플래시" hidden>${svg('<path d="M13 3 6 13h5l-1 8 7-10h-5z"/>', 20)}</button>`
-    : `<div class="scan-off">이 브라우저에서는 카메라를 쓸 수 없어요.<br>바코드 아래 숫자 13자리를 넣어 주세요.</div>`}</div>
+    ? `<video id="scan-video" playsinline muted></video><div class="scan-frame"></div><div class="scan-msg" id="scan-msg">${tr("카메라를 켜는 중…")}</div>
+       <div class="scan-help" id="scan-help" hidden><b>${tr("잘 안 읽히네요")}</b><span>${tr("숫자 13자리를 넣어 주세요")}</span>
+         <button class="btn" type="button" data-typeisbn>${tr("숫자 넣기")}</button></div>
+       <button class="torch" id="scan-torch" type="button" aria-pressed="false" aria-label="${tr("플래시")}" hidden>${svg('<path d="M13 3 6 13h5l-1 8 7-10h-5z"/>', 20)}</button>`
+    : `<div class="scan-off">${tr("이 브라우저에서는 카메라를 쓸 수 없어요.")}<br>${tr("바코드 아래 숫자 13자리를 넣어 주세요.")}</div>`}</div>
   <form class="isbn-boxes" data-isbnform>
-    <span class="ib-label">바코드가 안 찍히면 아래 숫자 13자리를 넣어 주세요</span>
+    <span class="ib-label">${tr("바코드가 안 찍히면 아래 숫자 13자리를 넣어 주세요")}</span>
     <div class="ib">
       <span class="ib-isbn">ISBN</span>
       <div class="cells" id="isbn-cells" aria-hidden="true">${isbnCells("")}</div>
-      <input id="isbn-input" inputmode="numeric" autocomplete="off" maxlength="17" aria-label="ISBN 숫자 13자리">
+      <input id="isbn-input" inputmode="numeric" autocomplete="off" maxlength="17" aria-label="${tr("ISBN 숫자 13자리")}">
     </div>
     <p class="hint" id="isbn-msg" style="font-size:12.5px;min-height:1em"></p>
-    <button class="btn wide" type="submit">찾기</button></form>
+    <button class="btn wide" type="submit">${tr("찾기")}</button></form>
   <div id="scan-result">${scanResultView()}</div>`;
 }
 
@@ -2158,11 +2187,11 @@ function isbnCells(digits){
 function fmtIsbn(d){ let i = 0; return ISBN_GROUPS.map(n => d.slice(i, i += n)).join("-"); }
 function readBanner(s){
   if(!s.isbn || !s.via) return "";
-  const head = {barcode: "바코드를 읽었어요", digits: "바코드 숫자를 읽었어요", typed: "넣은 번호를 확인했어요"}[s.via] || "읽었어요";
-  const tail = s.status === "loading" ? "책 정보를 찾는 중…" : s.status === "found" ? "이 책이 맞나요?" : s.status === "dup" ? "이미 심은 책이에요" : "책을 찾지 못했어요";
+  const head = {barcode: tr("바코드를 읽었어요"), digits: tr("바코드 숫자를 읽었어요"), typed: tr("넣은 번호를 확인했어요")}[s.via] || tr("읽었어요");
+  const tail = s.status === "loading" ? tr("책 정보를 찾는 중…") : s.status === "found" ? tr("이 책이 맞나요?") : s.status === "dup" ? tr("이미 심은 책이에요") : tr("책을 찾지 못했어요");
   return `<div class="read-banner${s.status === "error" ? " bad" : ""}" role="status"><span class="rb-ic" aria-hidden="true">${s.status === "error" ? "!" : "✓"}</span>
     <span class="t"><b>${head}</b><span class="num">ISBN ${fmtIsbn(s.isbn)}</span><span class="rb-sub">${tail}</span></span>
-    ${s.status === "found" && parseRoute().name === "scan" ? `<button class="rb-again" type="button" data-scanagain>다시 찍기</button>` : ""}</div>`;
+    ${s.status === "found" && parseRoute().name === "scan" ? `<button class="rb-again" type="button" data-scanagain>${tr("다시 찍기")}</button>` : ""}</div>`;
 }
 function scanResultView(){
   return readBanner(scanState) + scanResultBody();
@@ -2170,23 +2199,23 @@ function scanResultView(){
 function scanResultBody(){
   const s = scanState;
   if(s.status === "loading") return waiting("scan");
-  if(s.status === "dup") return `<div class="found"><p>『${esc(s.book.title)}』${josa(s.book.title, "은", "는")} 이미 정원에 있어요.</p>
-    <div class="two"><button class="btn ghost" type="button" data-scanagain>다른 책 찍기</button><button class="btn" type="button" data-open="${esc(s.book.id)}">책 보러 가기</button></div></div>`;
+  if(s.status === "dup") return `<div class="found"><p>『${esc(s.book.title)}』${josa(s.book.title, "은", "는")} ${tr("이미 정원에 있어요.")}</p>
+    <div class="two"><button class="btn ghost" type="button" data-scanagain>${tr("다른 책 찍기")}</button><button class="btn" type="button" data-open="${esc(s.book.id)}">${tr("책 보러 가기")}</button></div></div>`;
   if(s.status === "error") return `<div class="found">${oops(esc(s.message))}
-    <div class="two"><button class="btn ghost" type="button" data-scanagain>다시 찍기</button><button class="btn" type="button" data-manual-isbn>제목으로 찾기</button></div></div>`;
+    <div class="two"><button class="btn ghost" type="button" data-scanagain>${tr("다시 찍기")}</button><button class="btn" type="button" data-manual-isbn>${tr("제목으로 찾기")}</button></div></div>`;
   if(s.status !== "found") return "";
   const b = s.book;
   return `<div class="found">
-    <div class="top">${cover({...b, rec: false}, "md")}<div class="t"><span class="ok">찾았어요</span><h3>${esc(b.title)}</h3>
+    <div class="top">${cover({...b, rec: false}, "md")}<div class="t"><span class="ok">${tr("찾았어요")}</span><h3>${esc(b.title)}</h3>
       <span class="by">${esc([b.author, b.publisher].filter(Boolean).join(" · "))}</span><span class="sub num">ISBN ${esc(b.isbn)}</span></div></div>
     ${b.summary ? `<p class="sum clamp">${esc(b.summary)}</p>` : ""}
-    ${b.authorBio ? `<span class="sub">작가 소개도 위키백과에서 가져왔어요</span>` : ""}
-    <div><div class="sub" style="margin-bottom:8px">종류${b.genreAuto ? " (자동으로 골랐어요)" : " (골라 주세요)"}</div>
+    ${b.authorBio ? `<span class="sub">${tr("작가 소개도 위키백과에서 가져왔어요")}</span>` : ""}
+    <div><div class="sub" style="margin-bottom:8px">${tr("종류")}${b.genreAuto ? tr(" (자동으로 골랐어요)") : tr(" (골라 주세요)")}</div>
       <div class="genre-pick">${GENRES.map(g => `<button type="button" data-pickgenre="${g}" aria-pressed="${g === b.genre}">${g}</button>`).join("")}</div></div>
-    <div><div class="sub" style="margin-bottom:8px">형태</div>${formatSeg(lastFormat())}</div>
+    <div><div class="sub" style="margin-bottom:8px">${tr("형태")}</div>${formatSeg(lastFormat())}</div>
     ${statusSeg("fstatus", "reading")}
-    <label class="check" style="display:flex"><input id="found-rec" type="checkbox"> 추천 목록에도 넣기</label>
-    <button class="btn wide" type="button" data-addfound>정원에 심기</button>
+    <label class="check" style="display:flex"><input id="found-rec" type="checkbox"> ${tr("추천 목록에도 넣기")}</label>
+    <button class="btn wide" type="button" data-addfound>${tr("정원에 심기")}</button>
   </div>`;
 }
 
@@ -2227,7 +2256,7 @@ async function startScan(){
     scanStream = await navigator.mediaDevices.getUserMedia({
       video: {facingMode: {ideal: "environment"}, width: {ideal: 1920}, height: {ideal: 1080}}, audio: false});
   } catch(e){
-    msg("카메라를 쓸 수 없어요. 아래에 숫자를 넣어 주세요.");
+    msg(tr("카메라를 쓸 수 없어요. 아래에 숫자를 넣어 주세요."));
     return;
   }
   if(parseRoute().name !== "scan"){ stopScan(); return; }
@@ -2247,12 +2276,12 @@ async function startScan(){
     torchBtn.hidden = false;
     torchBtn.onclick = () => { on = !on; track.applyConstraints({advanced: [{torch: on}]}).catch(() => {}); torchBtn.setAttribute("aria-pressed", on); };
   }
-  msg("바코드를 네모 안에 가득 차게 맞춰 주세요");
+  msg(tr("바코드를 네모 안에 가득 차게 맞춰 주세요"));
 
   // 폰 기본 기능이 있으면 쓰고, ZXing은 뒤에서 받아 두었다가 번갈아 쓴다 (둘 중 먼저 읽는 쪽으로 등록)
   let detector = null, zx = null;
   if("BarcodeDetector" in window){ try { detector = new BarcodeDetector({formats: ["ean_13"]}); } catch {} }
-  loadZXing().then(z => { zx = z; }).catch(() => { if(!detector) msg("바코드 읽기 도구를 불러오지 못했어요. 아래에 숫자를 넣어 주세요."); });
+  loadZXing().then(z => { zx = z; }).catch(() => { if(!detector) msg(tr("바코드 읽기 도구를 불러오지 못했어요. 아래에 숫자를 넣어 주세요.")); });
 
   // 화면의 네모(.scan-frame)가 실제 영상의 어디인지 계산해서 그 부분만 잘라 읽는다 (영상은 object-fit: cover로 잘려 보임)
   const canvas = document.createElement("canvas"), ctx = canvas.getContext("2d", {willReadFrequently: true});
@@ -2309,10 +2338,10 @@ async function startScan(){
     if(!scanStream) return;
     if(Date.now() - started < 3500 || !video.videoWidth){ setTimeout(ocrTick, 400); return; }
     let w;
-    if(!said) msg("바코드 위 숫자 읽기를 준비하는 중…");
-    try { w = await getDigitWorker(); } catch { if(scanStream) msg("숫자 읽기 도구를 못 불러왔어요. 아래에 숫자를 넣어 주세요."); return; }
+    if(!said) msg(tr("바코드 위 숫자 읽기를 준비하는 중…"));
+    try { w = await getDigitWorker(); } catch { if(scanStream) msg(tr("숫자 읽기 도구를 못 불러왔어요. 아래에 숫자를 넣어 주세요.")); return; }
     if(!scanStream) return;
-    if(!said){ said = true; msg("바코드 위 숫자도 함께 읽고 있어요"); }
+    if(!said){ said = true; msg(tr("바코드 위 숫자도 함께 읽고 있어요")); }
     try {
       // 네모보다 위아래로 넉넉하게(숫자 줄이 네모 밖에 있을 수 있어서), 흑백으로 바꿔 키운다
       const vw = video.videoWidth, vh = video.videoHeight, c = frameCrop() || {x: 0, y: vh * .3, w: vw, h: vh * .4};
@@ -2365,12 +2394,12 @@ async function lookupIsbn(isbn, via = ""){
       scanState = {status: "found", isbn, via, book: {isbn, title: d.title, author: d.author || "", publisher: d.publisher || "", cover: d.cover || "",
         summary: d.summary || "", genre: genre || "기타", genreAuto: !!genre, authorBio: bio?.bio || "", authorBioUrl: bio?.url || ""}};
     } else if(r.status === 404){
-      scanState = {status: "error", isbn, via, message: "이 바코드로는 책 정보를 찾지 못했어요. 제목으로 찾아 주세요."};
+      scanState = {status: "error", isbn, via, message: tr("이 바코드로는 책 정보를 찾지 못했어요. 제목으로 찾아 주세요.")};
     } else {
-      scanState = {status: "error", isbn, via, message: "책 정보를 불러오지 못했어요. 잠시 뒤 다시 해 보거나 제목으로 찾아 주세요."};
+      scanState = {status: "error", isbn, via, message: tr("책 정보를 불러오지 못했어요. 잠시 뒤 다시 해 보거나 제목으로 찾아 주세요.")};
     }
   } catch {
-    scanState = {status: "error", isbn, via, message: "인터넷 연결을 확인해 주세요."};
+    scanState = {status: "error", isbn, via, message: tr("인터넷 연결을 확인해 주세요.")};
   }
   if(["scan", "lookup"].includes(parseRoute().name)) showScanResult();
 }
@@ -2381,20 +2410,20 @@ async function lookupIsbn(isbn, via = ""){
 let lookupQuery = "", lookupItems = null, lookupStatus = "idle";
 
 function lookupView(){
-  return `<div class="topbar"><button class="back" type="button" data-back aria-label="뒤로">${ICON_BACK}</button><h1>${titleIcon("nav-add", 24)}씨앗 심기</h1></div>
+  return `<div class="topbar"><button class="back" type="button" data-back aria-label="${tr("뒤로")}">${ICON_BACK}</button><h1>${titleIcon("nav-add", 24)}${tr("씨앗 심기")}</h1></div>
   ${waysBar("lookup")}
   <form class="isbn-row" data-lookupform>
-    <input id="lookup-input" class="field" type="search" placeholder="책 제목이나 지은이" value="${esc(lookupQuery)}" autocomplete="off" enterkeyhint="search">
-    <button class="btn" type="submit">찾기</button></form>
+    <input id="lookup-input" class="field" type="search" placeholder="${tr("책 제목이나 지은이")}" value="${esc(lookupQuery)}" autocomplete="off" enterkeyhint="search">
+    <button class="btn" type="submit">${tr("찾기")}</button></form>
   <div id="lookup-list">${lookupListHtml()}</div>
   <div id="scan-result">${scanResultView()}</div>`;
 }
 
 function lookupListHtml(){
   if(lookupStatus === "loading") return waiting("lookup");
-  if(lookupStatus === "error") return oops("찾지 못했어요. 잠시 뒤 다시 해 보거나 직접 입력해 주세요.");
-  if(!lookupItems) return `<p class="hint" style="padding:14px 2px">전자책·오디오북처럼 바코드가 없는 책은 제목으로 찾아 등록하세요.</p>`;
-  if(!lookupItems.length) return `<p class="hint" style="text-align:center;padding:24px 0">‘${esc(lookupQuery)}’로 찾은 책이 없어요. 제목을 짧게 줄이거나 지은이로 찾아보세요.</p>`;
+  if(lookupStatus === "error") return oops(tr("찾지 못했어요. 잠시 뒤 다시 해 보거나 직접 입력해 주세요."));
+  if(!lookupItems) return `<p class="hint" style="padding:14px 2px">${tr("전자책·오디오북처럼 바코드가 없는 책은 제목으로 찾아 등록하세요.")}</p>`;
+  if(!lookupItems.length) return `<p class="hint" style="text-align:center;padding:24px 0">‘${esc(lookupQuery)}${tr("’로 찾은 책이 없어요. 제목을 짧게 줄이거나 지은이로 찾아보세요.")}</p>`;
   return `<div class="ranks" style="margin-top:10px">${lookupItems.map((it, i) => `<button class="rank-row" type="button" data-lookitem="${i}">${cover(it, "sm")}
     <span class="t"><h3>${esc(it.title)}</h3><span class="by">${esc([it.author, it.publisher, it.year].filter(Boolean).join(" · "))}</span></span></button>`).join("")}</div>`;
 }
@@ -2413,7 +2442,7 @@ async function runLookup(q){
 // 목록에서 고른 책: ISBN이 있으면 바코드와 똑같이 처리, 없으면 검색 정보로 카드를 만든다
 async function pickLookup(it){
   $("#lookup-list").innerHTML = `<div class="ranks" style="margin-top:10px"><button class="rank-row" type="button" data-relist>${cover(it, "sm")}
-    <span class="t"><h3>${esc(it.title)}</h3><span class="by">다른 책 고르기</span></span></button></div>`;
+    <span class="t"><h3>${esc(it.title)}</h3><span class="by">${tr("다른 책 고르기")}</span></span></button></div>`;
   if(it.isbn) return lookupIsbn(it.isbn);
   scanState = {status: "loading"}; showScanResult();
   const bio = await fetchAuthorBio(it.author, it.title);
@@ -2433,7 +2462,7 @@ function suggestTitle(q){
   if(q.length < 2 || q === draftFill.title){ box.innerHTML = ""; return; }
   suggestTimer = setTimeout(async () => {
     const my = ++suggestSeq;
-    box.innerHTML = `<p class="sg-note">책을 찾는 중…</p>`;
+    box.innerHTML = `<p class="sg-note">${tr("책을 찾는 중…")}</p>`;
     let items = [];
     try { const r = await fetch(`/api/search?q=${encodeURIComponent(q)}`); if(r.ok) items = (await r.json()).items || []; } catch {}
     if(my !== suggestSeq || !$("#title-suggest")) return;   // 그사이 더 쳤으면 버림
@@ -2441,8 +2470,8 @@ function suggestTitle(q){
     $("#title-suggest").innerHTML = suggestItems.length
       ? `<div class="sg-list">${suggestItems.map((it, i) => `<button class="sg-row" type="button" data-suggest="${i}">${cover(it, "sm")}
           <span class="t"><b>${esc(it.title)}</b><span class="by">${esc([it.author, it.publisher, it.year].filter(Boolean).join(" · "))}</span></span></button>`).join("")}
-          <button class="sg-close" type="button" data-suggest-close>목록 닫고 직접 쓰기</button></div>`
-      : `<p class="sg-note">찾은 책이 없어요. 그대로 직접 써 주세요.</p>`;
+          <button class="sg-close" type="button" data-suggest-close>${tr("목록 닫고 직접 쓰기")}</button></div>`
+      : `<p class="sg-note">${tr("찾은 책이 없어요. 그대로 직접 써 주세요.")}</p>`;
   }, 450);
 }
 async function fillFromSuggest(it){
@@ -2454,48 +2483,48 @@ async function fillFromSuggest(it){
   if(prevBio && $("#f-bio")?.value.trim() === prevBio) $("#f-bio").value = "";
   draftFill = {title: it.title, isbn: (it.isbn || "").replace(/\D/g, ""), cover: it.cover || ""};
   const box = $("#title-suggest");
-  box.innerHTML = `<div class="sg-picked">${cover(it, "sm")}<span class="t"><b>자동으로 채웠어요</b><span class="by" id="sg-more">종류·작가 소개도 찾는 중…</span></span></div>`;
+  box.innerHTML = `<div class="sg-picked">${cover(it, "sm")}<span class="t"><b>${tr("자동으로 채웠어요")}</b><span class="by" id="sg-more">${tr("종류·작가 소개도 찾는 중…")}</span></span></div>`;
   const more = t => { const m = $("#sg-more"); if(m) m.textContent = t; };
   const dup = books.find(b => (draftFill.isbn && b.isbn.replace(/\D/g, "") === draftFill.isbn) || titleKey(b.title) === titleKey(it.title));
-  if(dup) box.insertAdjacentHTML("beforeend", `<p class="sg-note" style="margin-top:6px;color:var(--coral-ink)">이 책은 이미 정원에 있어요. <button class="linkbtn" type="button" data-open="${esc(dup.id)}">책 보러 가기</button></p>`);
+  if(dup) box.insertAdjacentHTML("beforeend", `<p class="sg-note" style="margin-top:6px;color:var(--coral-ink)">${tr("이 책은 이미 정원에 있어요.")} <button class="linkbtn" type="button" data-open="${esc(dup.id)}">${tr("책 보러 가기")}</button></p>`);
   const got = [];
   const jobs = [];
   if(draftFill.isbn) jobs.push(fetch(`/api/book?isbn=${draftFill.isbn}`).then(r => r.ok ? r.json() : null).then(d => {
-    if(d && GENRES.includes(d.genre) && $("#f-genre")){ $("#f-genre").value = d.genre; got.push("종류"); }
+    if(d && GENRES.includes(d.genre) && $("#f-genre")){ $("#f-genre").value = d.genre; got.push(tr("종류")); }
     if(d?.summary && !$("#f-summary")?.value) set("#f-summary", d.summary);
   }).catch(() => {}));
   jobs.push(fetchAuthorBio(it.author, it.title).then(bio => {
     const el = $("#f-bio");
-    if(bio?.bio && el && !el.value.trim()){ el.value = bio.bio; draftFill.authorBio = bio.bio; draftFill.authorBioUrl = bio.url; got.push("작가 소개"); }
+    if(bio?.bio && el && !el.value.trim()){ el.value = bio.bio; draftFill.authorBio = bio.bio; draftFill.authorBioUrl = bio.url; got.push(tr("작가 소개")); }
   }));
   await Promise.all(jobs);
-  more(got.length ? `${got.join("·")}까지 채웠어요. 고칠 곳은 고쳐 주세요` : "고칠 곳은 고쳐 주세요");
+  more(got.length ? `${got.join("·")}${tr("까지 채웠어요. 고칠 곳은 고쳐 주세요")}` : tr("고칠 곳은 고쳐 주세요"));
 }
 
 function formView(b){
   const isNew = !b;
   if(isNew){ draftFill = {}; clearTimeout(suggestTimer); }
   b = b || {title: "", author: "", publisher: "", genre: "소설", summary: "", authorBio: "", status: "reading", rec: false};
-  return `<div class="topbar"><button class="back" type="button" data-back aria-label="뒤로">${ICON_BACK}</button><h1>${isNew ? titleIcon("nav-add", 24) + "씨앗 심기" : "책 정보 수정"}</h1></div>
+  return `<div class="topbar"><button class="back" type="button" data-back aria-label="${tr("뒤로")}">${ICON_BACK}</button><h1>${isNew ? titleIcon("nav-add", 24) + tr("씨앗 심기") : tr("책 정보 수정")}</h1></div>
   ${isNew ? waysBar("manual") : ""}
   <form class="form" data-bookform>
-    <label>책 제목<input id="f-title" class="field" value="${esc(b.title)}" required autocomplete="off"${isNew ? ` placeholder="제목을 넣으면 책을 찾아 드려요"` : ""}></label>
+    <label>${tr("책 제목")}<input id="f-title" class="field" value="${esc(b.title)}" required autocomplete="off"${isNew ? ` ${tr("placeholder=\"제목을 넣으면 책을 찾아 드려요\"")}` : ""}></label>
     ${isNew ? `<div id="title-suggest" aria-live="polite"></div>` : ""}
-    <label>지은이<input id="f-author" class="field" value="${esc(b.author)}" autocomplete="off"></label>
-    <label>출판사<input id="f-publisher" class="field" value="${esc(b.publisher)}" autocomplete="off"></label>
-    <label>종류<select id="f-genre" class="field">${GENRES.map(g => `<option${g === b.genre ? " selected" : ""}>${g}</option>`).join("")}</select></label>
-    <div><div class="hint" style="font-size:13px;font-weight:600;color:var(--text-2);margin-bottom:6px">형태</div>${formatSeg(b.format || lastFormat())}</div>
+    <label>${tr("지은이")}<input id="f-author" class="field" value="${esc(b.author)}" autocomplete="off"></label>
+    <label>${tr("출판사")}<input id="f-publisher" class="field" value="${esc(b.publisher)}" autocomplete="off"></label>
+    <label>${tr("종류")}<select id="f-genre" class="field">${GENRES.map(g => `<option${g === b.genre ? " selected" : ""}>${g}</option>`).join("")}</select></label>
+    <div><div class="hint" style="font-size:13px;font-weight:600;color:var(--text-2);margin-bottom:6px">${tr("형태")}</div>${formatSeg(b.format || lastFormat())}</div>
     ${isNew ? `${statusSeg("fstatus", "reading")}
-      <label class="check"><input id="f-rec" type="checkbox"> 추천 목록에도 넣기</label>` : ""}
-    <label>책 소개 <span class="opt">안 써도 돼요</span><textarea id="f-summary" rows="4">${esc(b.summary)}</textarea></label>
-    <label>작가 소개 <span class="opt">안 써도 돼요</span><textarea id="f-bio" rows="3">${esc(b.authorBio)}</textarea></label>
-    <button class="btn wide" type="submit">${isNew ? "정원에 심기" : "저장하기"}</button>
+      <label class="check"><input id="f-rec" type="checkbox"> ${tr("추천 목록에도 넣기")}</label>` : ""}
+    <label>${tr("책 소개")} <span class="opt">${tr("안 써도 돼요")}</span><textarea id="f-summary" rows="4">${esc(b.summary)}</textarea></label>
+    <label>${tr("작가 소개")} <span class="opt">${tr("안 써도 돼요")}</span><textarea id="f-bio" rows="3">${esc(b.authorBio)}</textarea></label>
+    <button class="btn wide" type="submit">${isNew ? tr("정원에 심기") : tr("저장하기")}</button>
   </form>`;
 }
 
 // ───────────────────────── 밑줄 모음 ─────────────────────────
 // 정렬: 최근 순 / 오래된 순 / 책별로 묶기. 마지막 고른 것을 기억
-const QSORTS = [["recent", "최근 순"], ["old", "오래된 순"], ["book", "책별로"]];
+const QSORTS = [["recent", tr("최근 순")], ["old", tr("오래된 순")], ["book", tr("책별로")]];
 let quoteSort = (() => { try { const v = localStorage.getItem("bt_quote_sort"); return QSORTS.some(x => x[0] === v) ? v : "recent"; } catch { return "recent"; } })();
 const byTime = (x, y) => (x.createdAt || "").localeCompare(y.createdAt || "") || x.id.localeCompare(y.id);
 // 책 안에서는 읽은 자리 순서(쪽·%·시간이 숫자로 읽히면 그 순서, 아니면 그은 순서)
@@ -2511,7 +2540,7 @@ function quotesView(){
     body = [...groups.values()].map(qs => {
       const b = qs[0].b;
       qs.sort((x, y) => posNum(x) - posNum(y) || byTime(x, y));
-      return `<button class="q-book" type="button" data-open="${esc(b.id)}">${cover(b, "sm")}<span class="t"><b>${esc(b.title)}</b><span>${esc(b.author)}</span></span><span class="n num">${qs.length}개</span></button>
+      return `<button class="q-book" type="button" data-open="${esc(b.id)}">${cover(b, "sm")}<span class="t"><b>${esc(b.title)}</b><span>${esc(b.author)}</span></span><span class="n num">${qs.length}${tr("개")}</span></button>
         <div class="list">${qs.map(q => quoteCard(q)).join("")}</div>`;
     }).join("");
   } else {
@@ -2519,20 +2548,20 @@ function quotesView(){
     if(quoteSort === "recent") list.reverse();
     body = `<div class="list">${list.map(q => quoteCard(q)).join("")}</div>`;
   }
-  return `<div class="page-title"><h1>${titleIcon("nav-quotes")}길들인 문장</h1>
-    ${all.length ? `<button class="icon-btn" type="button" data-go="#/search" aria-label="찾기">${ICON_SEARCH}</button>` : ""}</div>
+  return `<div class="page-title"><h1>${titleIcon("nav-quotes")}${tr("길들인 문장")}</h1>
+    ${all.length ? `<button class="icon-btn" type="button" data-go="#/search" aria-label="${tr("찾기")}">${ICON_SEARCH}</button>` : ""}</div>
   ${boxSeg("quotes")}
-  <p class="page-sub">마음에 남은 문장을 여우처럼 하나씩</p>
+  <p class="page-sub">${tr("마음에 남은 문장을 여우처럼 하나씩")}</p>
   ${all.length ? `<div class="night-card" style="margin-bottom:14px"><span class="pic">${titleIcon("nav-quotes", 30)}</span>
-      <span class="tx"><span class="tag">길들인 문장</span><b class="num">${nBooks}권에서 ${all.length}개</b>
-      <p>길들인 문장은 나에게 하나뿐인 문장이 돼요. 읽다가 멈춘 자리를 모아 두었어요.</p>
-      <span class="nc-btns"><button class="btn sm" type="button" data-foxpick>${svg('<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6-5.3-3-5.3 3 1.2-6L3.4 9.3l6-.7z"/>', 15, 2)}여우야, 문장 하나 꺼내 줘</button>
-      ${LISTEN_OK() ? `<button class="btn sm" type="button" data-listenall>${ICON_PLAY}이어서 듣기</button>` : ""}</span></span></div>
-    <div class="shelf-bar"><span class="num">${all.length}개</span>
-      <select id="quote-sort" class="sort" aria-label="정렬">${QSORTS.map(([k, l]) => `<option value="${k}"${k === quoteSort ? " selected" : ""}>${l}</option>`).join("")}</select></div>
+      <span class="tx"><span class="tag">${tr("길들인 문장")}</span><b class="num">${nBooks}${tr("권에서")} ${all.length}${tr("개")}</b>
+      <p>${tr("길들인 문장은 나에게 하나뿐인 문장이 돼요. 읽다가 멈춘 자리를 모아 두었어요.")}</p>
+      <span class="nc-btns"><button class="btn sm" type="button" data-foxpick>${svg('<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6-5.3-3-5.3 3 1.2-6L3.4 9.3l6-.7z"/>', 15, 2)}${tr("여우야, 문장 하나 꺼내 줘")}</button>
+      ${LISTEN_OK() ? `<button class="btn sm" type="button" data-listenall>${ICON_PLAY}${tr("이어서 듣기")}</button>` : ""}</span></span></div>
+    <div class="shelf-bar"><span class="num">${all.length}${tr("개")}</span>
+      <select id="quote-sort" class="sort" aria-label="${tr("정렬")}">${QSORTS.map(([k, l]) => `<option value="${k}"${k === quoteSort ? " selected" : ""}>${l}</option>`).join("")}</select></div>
     ${body}`
-    : `<div class="empty"><span class="pic">${titleIcon("nav-quotes", 52)}</span><p>읽다가 마음에 남은 문장을 적어 두면<br>여우처럼 하나씩 길들여져 여기에 모여요.</p>
-      ${books.some(b => b.status === "reading") ? "" : `<button class="btn" type="button" data-go="#/scan">책 등록하기</button>`}</div>`}`;
+    : `<div class="empty"><span class="pic">${titleIcon("nav-quotes", 52)}</span><p>${tr("읽다가 마음에 남은 문장을 적어 두면")}<br>${tr("여우처럼 하나씩 길들여져 여기에 모여요.")}</p>
+      ${books.some(b => b.status === "reading") ? "" : `<button class="btn" type="button" data-go="#/scan">${tr("책 등록하기")}</button>`}</div>`}`;
 }
 
 // ───────────────────────── 그림 상자 ─────────────────────────
@@ -2543,40 +2572,40 @@ let picFilter = "all";
 const picUrls = new Map();
 const picUrl = p => { if(!picUrls.has(p.id)) picUrls.set(p.id, URL.createObjectURL(p.blob)); return picUrls.get(p.id); };
 const findPic = id => pictures.find(p => p.id === id);
-const PIC_KIND = {draw: "내 그림", photo: "책 사진"};
+const PIC_KIND = {draw: tr("내 그림"), photo: tr("책 사진")};
 const PIC_BOX = `<svg width="56" height="56" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9l8-4 8 4v10l-8 3.5L4 19z" fill="#f6e3ad" stroke="#8a6a3b" stroke-width="1.5" stroke-linejoin="round"/><path d="M4 9l8 3.5L20 9M12 12.5V22" fill="none" stroke="#8a6a3b" stroke-width="1.5" stroke-linejoin="round"/><circle cx="8" cy="14" r=".9" fill="#8a6a3b"/><circle cx="9" cy="17" r=".9" fill="#8a6a3b"/><circle cx="16" cy="14" r=".9" fill="#8a6a3b"/></svg>`;
 // 위쪽 칸 아이콘: 문장 = 밑줄 그은 글줄 + 별, 그림 상자 = 양이 든 상자(구멍 세 개). 색은 글자색을 따라가서 누르면 같이 바뀐다
 const SEG_QUOTE = `<svg width="63" height="24" viewBox="0 0 84 32" aria-hidden="true"><path d="M4 8h50M4 15h72M4 22h40" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M4 28.5h40" fill="none" stroke="#f6c453" stroke-width="2.4" stroke-linecap="round"/><path d="M68 2l1.6 3.4 3.7.5-2.7 2.5.7 3.7-3.3-1.8-3.3 1.8.7-3.7-2.7-2.5 3.7-.5z" fill="#f6c453"/></svg>`;
 const SEG_BOX = `<svg width="63" height="24" viewBox="0 0 84 32" aria-hidden="true"><rect x="4" y="3" width="76" height="26" rx="3.5" fill="#f6e3ad" stroke="currentColor" stroke-width="2.2"/><path d="M4 10h76" stroke="currentColor" stroke-width="2.2"/><circle cx="22" cy="20" r="5" fill="#5b4326"/><circle cx="42" cy="20" r="5" fill="#5b4326"/><circle cx="62" cy="20" r="5" fill="#5b4326"/></svg>`;
 const boxSeg = cur => `<div class="box-seg" role="tablist">
-  <button type="button" role="tab" aria-label="문장" data-go-replace="#/quotes" aria-pressed="${cur === "quotes"}">${SEG_QUOTE}</button>
-  <button type="button" role="tab" aria-label="그림 상자" data-go-replace="#/pictures" aria-pressed="${cur === "pictures"}">${SEG_BOX}</button></div>`;
+  <button type="button" role="tab" aria-label="${tr("문장")}" data-go-replace="#/quotes" aria-pressed="${cur === "quotes"}">${SEG_QUOTE}</button>
+  <button type="button" role="tab" aria-label="${tr("그림 상자")}" data-go-replace="#/pictures" aria-pressed="${cur === "pictures"}">${SEG_BOX}</button></div>`;
 const picCard = p => { const b = findBook(p.bookId);
   return `<button class="pic-card" type="button" data-pic="${esc(p.id)}"><img src="${picUrl(p)}" alt="" loading="lazy">
     <b>${esc(p.title || PIC_KIND[p.kind])}</b><small>${[PIC_KIND[p.kind], b && esc(b.title)].filter(Boolean).join(" · ")}</small></button>`; };
-const addPicButtons = (bookId = "") => `<div class="two"><button class="btn sm" type="button" data-draw="${esc(bookId)}">그리기</button><button class="btn sm gold" type="button" data-picadd="${esc(bookId)}">사진 찍어 담기</button></div>
-  <button class="linkbtn muted pic-album" type="button" data-picalbum="${esc(bookId)}">앨범에서 고르기</button>`;
+const addPicButtons = (bookId = "") => `<div class="two"><button class="btn sm" type="button" data-draw="${esc(bookId)}">${tr("그리기")}</button><button class="btn sm gold" type="button" data-picadd="${esc(bookId)}">${tr("사진 찍어 담기")}</button></div>
+  <button class="linkbtn muted pic-album" type="button" data-picalbum="${esc(bookId)}">${tr("앨범에서 고르기")}</button>`;
 function picturesView(){
   const list = pictures.filter(p => picFilter === "all" || p.kind === picFilter).sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
   const n = k => k === "all" ? pictures.length : pictures.filter(p => p.kind === k).length;
-  return `<div class="page-title"><h1>${titleIcon("nav-quotes")}길들인 문장</h1></div>
+  return `<div class="page-title"><h1>${titleIcon("nav-quotes")}${tr("길들인 문장")}</h1></div>
   ${boxSeg("pictures")}
-  <p class="page-sub">내가 그린 그림과 책에서 담은 그림을 상자에</p>
+  <p class="page-sub">${tr("내가 그린 그림과 책에서 담은 그림을 상자에")}</p>
   ${addPicButtons()}
-  ${pictures.length ? `<div class="pic-chips">${[["all", "전체"], ["draw", "내 그림"], ["photo", "책 사진"]].map(([k, l]) =>
+  ${pictures.length ? `<div class="pic-chips">${[["all", tr("전체")], ["draw", tr("내 그림")], ["photo", tr("책 사진")]].map(([k, l]) =>
       `<button type="button" data-picfilter="${k}" aria-pressed="${k === picFilter}">${l} <span class="num">${n(k)}</span></button>`).join("")}</div>
-    ${list.length ? `<div class="pic-grid">${list.map(picCard).join("")}</div>` : `<div class="empty"><p>이 칸에는 아직 담긴 그림이 없어요.</p></div>`}`
-    : `<div class="empty">${PIC_BOX}<p>아직 상자가 비어 있어요.<br>떠오른 장면을 그리거나, 책 속 그림을 담아 보세요.</p></div>`}`;
+    ${list.length ? `<div class="pic-grid">${list.map(picCard).join("")}</div>` : `<div class="empty"><p>${tr("이 칸에는 아직 담긴 그림이 없어요.")}</p></div>`}`
+    : `<div class="empty">${PIC_BOX}<p>${tr("아직 상자가 비어 있어요.")}<br>${tr("떠오른 장면을 그리거나, 책 속 그림을 담아 보세요.")}</p></div>`}`;
 }
 // 어느 책에 담을지 고르는 칸 (읽는 중인 책을 먼저)
 function bookSelect(cur){
   const order = {reading: 0, want: 1, done: 2};
   const list = books.slice().sort((a, b) => order[a.status] - order[b.status] || (b.updatedAt || "").localeCompare(a.updatedAt || ""));
-  return `<select id="pic-book" class="field" aria-label="어느 책"><option value="">책 고르지 않기</option>${list.map(b => `<option value="${esc(b.id)}"${b.id === cur ? " selected" : ""}>${esc(b.title)}</option>`).join("")}</select>`;
+  return `<select id="pic-book" class="field" aria-label="${tr("어느 책")}"><option value="">${tr("책 고르지 않기")}</option>${list.map(b => `<option value="${esc(b.id)}"${b.id === cur ? " selected" : ""}>${esc(b.title)}</option>`).join("")}</select>`;
 }
 async function savePicture(fields){
   const pic = {id: fields.id || newId(), kind: fields.kind, bookId: fields.bookId || "", title: fields.title || "", page: fields.page || "", blob: fields.blob, createdAt: fields.createdAt || nowIso()};
-  try { await picPut(pic); } catch(e){ console.error(e); toast("저장하지 못했어요. 폰 저장 공간을 확인해 주세요."); return false; }
+  try { await picPut(pic); } catch(e){ console.error(e); toast(tr("저장하지 못했어요. 폰 저장 공간을 확인해 주세요.")); return false; }
   pictures.push(pic);
   return true;
 }
@@ -2589,18 +2618,18 @@ function pickPhoto(bookId, album){ picPendingBook = bookId || ""; $(album ? "#pi
 async function openPhotoSheet(file){
   let photo;
   try { photo = await createImageBitmap(file, {imageOrientation: "from-image"}); }
-  catch { return toast("사진을 열지 못했어요"); }
+  catch { return toast(tr("사진을 열지 못했어요")); }
   let url = URL.createObjectURL(file);
   const m = $("#modal");
-  m.innerHTML = `<form class="sheet" role="dialog" aria-modal="true" aria-label="책 사진 담기" id="photo-form">
-    <h2>책 사진 담기</h2>
-    <p class="hint" style="margin-top:-10px">담고 싶은 부분만 네모로 골라 주세요. 사진은 이 폰 안에만 저장돼요.</p>
-    <div class="crop-wrap"><div class="crop" id="pic-crop"><img id="pic-img" alt="고른 사진"><div class="sel" id="pic-sel" hidden>
+  m.innerHTML = `<form class="sheet" role="dialog" aria-modal="true" aria-label="${tr("책 사진 담기")}" id="photo-form">
+    <h2>${tr("책 사진 담기")}</h2>
+    <p class="hint" style="margin-top:-10px">${tr("담고 싶은 부분만 네모로 골라 주세요. 사진은 이 폰 안에만 저장돼요.")}</p>
+    <div class="crop-wrap"><div class="crop" id="pic-crop"><img id="pic-img" alt="${tr("고른 사진")}"><div class="sel" id="pic-sel" hidden>
       ${["nw", "n", "ne", "e", "se", "s", "sw", "w"].map(h => `<span class="h h-${h}" data-h="${h}"></span>`).join("")}</div></div></div>
-    <div class="turn-row"><button class="btn sm ghost" type="button" id="pic-left">↺ 왼쪽으로 돌리기</button><button class="btn sm ghost" type="button" id="pic-right">오른쪽으로 돌리기 ↻</button></div>
+    <div class="turn-row"><button class="btn sm ghost" type="button" id="pic-left">${tr("↺ 왼쪽으로 돌리기")}</button><button class="btn sm ghost" type="button" id="pic-right">${tr("오른쪽으로 돌리기 ↻")}</button></div>
     ${bookSelect(picPendingBook)}
-    <div class="qpage-row"><input id="pic-page" class="field num" type="text" placeholder="쪽" maxlength="20"><input id="pic-title" class="field" style="flex:1;width:auto" type="text" placeholder="한 줄 메모" maxlength="60"></div>
-    <div class="two"><button class="btn ghost" type="button" id="pic-cancel">닫기</button><button class="btn" type="submit" id="pic-save">상자에 담기</button></div>
+    <div class="qpage-row"><input id="pic-page" class="field num" type="text" placeholder="${tr("쪽")}" maxlength="20"><input id="pic-title" class="field" style="flex:1;width:auto" type="text" placeholder="${tr("한 줄 메모")}" maxlength="60"></div>
+    <div class="two"><button class="btn ghost" type="button" id="pic-cancel">${tr("닫기")}</button><button class="btn" type="submit" id="pic-save">${tr("상자에 담기")}</button></div>
   </form>`;
   m.hidden = false;
   const img = $("#pic-img"), cropper = makeCropper($("#pic-crop"), img, $("#pic-sel"));
@@ -2631,7 +2660,7 @@ async function openPhotoSheet(file){
     const blob = await canvasBlob(c, "image/jpeg", 0.82);
     const ok = blob && await savePicture({kind: "photo", blob, bookId: $("#pic-book").value, page: $("#pic-page").value.trim(), title: $("#pic-title").value.trim()});
     if(!ok){ btn.disabled = false; return; }
-    done(); render(); celebrate("box", "상자에 담았어요", "언제든 다시 꺼내 볼 수 있어요");
+    done(); render(); celebrate("box", tr("상자에 담았어요"), tr("언제든 다시 꺼내 볼 수 있어요"));
   };
 }
 
@@ -2640,21 +2669,21 @@ const DRAW_W = 800, DRAW_H = 960, DRAW_BG = "#fffdf6";
 const DRAW_COLORS = ["#1f2a55", "#e4574f", "#e0a823", "#3d8a5a", "#4a6fa5", "#f08a5d", "#8a6a3b"];
 let drawC = null, drawHist = [], drawColor = DRAW_COLORS[0], drawSize = 6, drawErase = false, drawDirty = false, drawBook = "";
 function drawView(){
-  return `<div class="topbar"><button class="back" type="button" data-back aria-label="뒤로">${ICON_BACK}</button><h1>양 한 마리 그려 줘</h1></div>
+  return `<div class="topbar"><button class="back" type="button" data-back aria-label="${tr("뒤로")}">${ICON_BACK}</button><h1>${tr("양 한 마리 그려 줘")}</h1></div>
   <div id="draw-holder" class="draw-holder"></div>
-  <div class="draw-colors">${DRAW_COLORS.map(c => `<button type="button" data-dcolor="${c}" style="--c:${c}" aria-label="색" aria-pressed="${!drawErase && c === drawColor}"></button>`).join("")}</div>
+  <div class="draw-colors">${DRAW_COLORS.map(c => `<button type="button" data-dcolor="${c}" style="--c:${c}" aria-label="${tr("색")}" aria-pressed="${!drawErase && c === drawColor}"></button>`).join("")}</div>
   <div class="draw-tools">
-    <button type="button" data-dsize="6" aria-pressed="${!drawErase && drawSize === 6}">가늘게</button>
-    <button type="button" data-dsize="16" aria-pressed="${!drawErase && drawSize === 16}">굵게</button>
-    <button type="button" data-derase aria-pressed="${drawErase}">지우개</button>
-    <button type="button" data-dundo>되돌리기</button></div>
-  <div class="two" style="margin-top:10px"><button class="btn ghost" type="button" data-dclear>모두 지우기</button><button class="btn" type="button" data-dsave>상자에 담기</button></div>`;
+    <button type="button" data-dsize="6" aria-pressed="${!drawErase && drawSize === 6}">${tr("가늘게")}</button>
+    <button type="button" data-dsize="16" aria-pressed="${!drawErase && drawSize === 16}">${tr("굵게")}</button>
+    <button type="button" data-derase aria-pressed="${drawErase}">${tr("지우개")}</button>
+    <button type="button" data-dundo>${tr("되돌리기")}</button></div>
+  <div class="two" style="margin-top:10px"><button class="btn ghost" type="button" data-dclear>${tr("모두 지우기")}</button><button class="btn" type="button" data-dsave>${tr("상자에 담기")}</button></div>`;
 }
 function drawClear(){ const x = drawC.getContext("2d"); x.fillStyle = DRAW_BG; x.fillRect(0, 0, DRAW_W, DRAW_H); }
 function mountDraw(){
   if(!drawC){
     drawC = document.createElement("canvas");
-    drawC.width = DRAW_W; drawC.height = DRAW_H; drawC.className = "draw-canvas"; drawC.setAttribute("aria-label", "그림 그리는 칸");
+    drawC.width = DRAW_W; drawC.height = DRAW_H; drawC.className = "draw-canvas"; drawC.setAttribute("aria-label", tr("그림 그리는 칸"));
     drawClear();
     const x = drawC.getContext("2d");
     let active = null, last = null;
@@ -2679,13 +2708,13 @@ function mountDraw(){
   $("#draw-holder").appendChild(drawC);
 }
 function openDrawSaveSheet(){
-  if(!drawDirty) return toast("먼저 그림을 그려 주세요");
+  if(!drawDirty) return toast(tr("먼저 그림을 그려 주세요"));
   const m = $("#modal");
-  m.innerHTML = `<form class="sheet" role="dialog" aria-modal="true" aria-label="그림 담기" id="draw-form">
-    <h2>상자에 담기</h2>
-    <input id="pic-title" class="field" type="text" placeholder="그림 이름 (예: 상자 속의 양)" maxlength="60">
+  m.innerHTML = `<form class="sheet" role="dialog" aria-modal="true" aria-label="${tr("그림 담기")}" id="draw-form">
+    <h2>${tr("상자에 담기")}</h2>
+    <input id="pic-title" class="field" type="text" placeholder="${tr("그림 이름 (예: 상자 속의 양)")}" maxlength="60">
     ${bookSelect(drawBook)}
-    <div class="two"><button class="btn ghost" type="button" id="pic-cancel">닫기</button><button class="btn" type="submit" id="pic-save">담기</button></div></form>`;
+    <div class="two"><button class="btn ghost" type="button" id="pic-cancel">${tr("닫기")}</button><button class="btn" type="submit" id="pic-save">${tr("담기")}</button></div></form>`;
   m.hidden = false;
   $("#pic-cancel").onclick = () => m.hidden = true;
   $("#draw-form").onsubmit = async e => {
@@ -2695,7 +2724,7 @@ function openDrawSaveSheet(){
     const ok = blob && await savePicture({kind: "draw", blob, bookId: $("#pic-book").value, title: $("#pic-title").value.trim()});
     if(!ok){ btn.disabled = false; return; }
     drawHist = []; drawDirty = false; drawClear();
-    m.hidden = true; goReplace("#/pictures"); celebrate("box", "상자에 담았어요", "언제든 다시 꺼내 볼 수 있어요");
+    m.hidden = true; goReplace("#/pictures"); celebrate("box", tr("상자에 담았어요"), tr("언제든 다시 꺼내 볼 수 있어요"));
   };
 }
 // ── 크게 보기
@@ -2704,21 +2733,21 @@ function openPicture(id){
   const b = findBook(p.bookId), m = $("#modal");
   const meta = [PIC_KIND[p.kind], b && `『${esc(b.title)}』`, p.page && esc(fmtPos(p.page, b?.format)), p.createdAt && fmtDate(p.createdAt)].filter(Boolean).join(" · ");
   const ext = (p.blob.type.split("/")[1] || "png").replace("jpeg", "jpg");
-  m.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="그림 크게 보기">
+  m.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="${tr("그림 크게 보기")}">
     <img class="pic-big" src="${picUrl(p)}" alt="${esc(p.title || PIC_KIND[p.kind])}">
     ${p.title ? `<h2>${esc(p.title)}</h2>` : ""}<p class="hint" style="font-size:13px">${meta}</p>
-    <div class="two">${b ? `<button class="btn ghost" type="button" id="pic-book-go">책 보러 가기</button>` : `<button class="btn ghost" type="button" id="pic-close">닫기</button>`}
-      <a class="btn line" style="text-decoration:none" href="${picUrl(p)}" download="book612-${esc(p.id.slice(0, 8))}.${ext}">폰에 내려받기</a></div>
-    <button class="linkbtn muted" type="button" id="pic-del">지우기</button>
-    ${b ? `<button class="linkbtn muted" type="button" id="pic-close">닫기</button>` : ""}</div>`;
+    <div class="two">${b ? `<button class="btn ghost" type="button" id="pic-book-go">${tr("책 보러 가기")}</button>` : `<button class="btn ghost" type="button" id="pic-close">${tr("닫기")}</button>`}
+      <a class="btn line" style="text-decoration:none" href="${picUrl(p)}" download="book612-${esc(p.id.slice(0, 8))}.${ext}">${tr("폰에 내려받기")}</a></div>
+    <button class="linkbtn muted" type="button" id="pic-del">${tr("지우기")}</button>
+    ${b ? `<button class="linkbtn muted" type="button" id="pic-close">${tr("닫기")}</button>` : ""}</div>`;
   m.hidden = false;
   $("#pic-close").onclick = () => m.hidden = true;
   if(b) $("#pic-book-go").onclick = () => { m.hidden = true; go("#/book/" + encodeURIComponent(b.id)); };
-  $("#pic-del").onclick = () => ask(`<span class="ask-pic">${PIC_SNAKE}</span>이 그림을 지울까요?<small>지운 그림은 되돌릴 수 없어요.</small>`, "지우기", async () => {
-    try { await picDelete(p.id); } catch(e){ console.error(e); return toast("지우지 못했어요"); }
+  $("#pic-del").onclick = () => ask(`<span class="ask-pic">${PIC_SNAKE}</span>${tr("이 그림을 지울까요?")}<small>${tr("지운 그림은 되돌릴 수 없어요.")}</small>`, tr("지우기"), async () => {
+    try { await picDelete(p.id); } catch(e){ console.error(e); return toast(tr("지우지 못했어요")); }
     pictures = pictures.filter(x => x !== p);
     if(picUrls.has(p.id)){ URL.revokeObjectURL(picUrls.get(p.id)); picUrls.delete(p.id); }
-    render(); toast("그림을 지웠어요");
+    render(); toast(tr("그림을 지웠어요"));
   }, true);
 }
 
@@ -2729,16 +2758,16 @@ function openFoxPick(){
   const pool = all.length > 1 ? all.filter(q => q.id !== foxLast) : all;
   const q = pool[Math.floor(Math.random() * pool.length)]; foxLast = q.id; waterRose();
   const m = $("#modal");
-  m.innerHTML = `<div class="sheet fox-sheet" role="dialog" aria-modal="true" aria-label="여우가 꺼내 준 문장">
+  m.innerHTML = `<div class="sheet fox-sheet" role="dialog" aria-modal="true" aria-label="${tr("여우가 꺼내 준 문장")}">
     <div class="fox-pick">
       <span class="fox-pic">${$("#nav-quotes svg") ? $("#nav-quotes svg").outerHTML.replace(/width="26" height="26"/, 'width="54" height="54"') : ""}</span>
       <span class="spark s1">✦</span><span class="spark s2">✦</span><span class="spark s3">✦</span>
       <p class="fox-q"><span class="ul">${esc(q.text)}</span></p>
-      ${q.why ? `<span class="fox-why">그때 나는 이렇게 답했어요<br>“${esc(q.why)}”</span>` : ""}
-      <span class="fox-src">『${esc(q.b.title)}』 ${esc(q.b.author)}${q.page ? ` · ${esc(fmtPos(q.page, q.b.format))}` : ""}${q.createdAt ? `<br>${fmtDate(q.createdAt)}에 길들인 문장` : ""}</span>
+      ${q.why ? `<span class="fox-why">${tr("그때 나는 이렇게 답했어요")}<br>“${esc(q.why)}”</span>` : ""}
+      <span class="fox-src">『${esc(q.b.title)}』 ${esc(q.b.author)}${q.page ? ` · ${esc(fmtPos(q.page, q.b.format))}` : ""}${q.createdAt ? `<br>${fmtDate(q.createdAt)}${tr("에 길들인 문장")}` : ""}</span>
     </div>
-    <button class="linkbtn fox-send" type="button" id="fox-send">${ICON_SHARE}이 문장 친구에게 보내기</button>
-    <div class="two"><button class="btn ghost" type="button" id="fox-again">${all.length > 1 ? "다른 문장" : "닫기"}</button><button class="btn" type="button" id="fox-open">책 보러 가기</button></div>
+    <button class="linkbtn fox-send" type="button" id="fox-send">${ICON_SHARE}${tr("이 문장 친구에게 보내기")}</button>
+    <div class="two"><button class="btn ghost" type="button" id="fox-again">${all.length > 1 ? tr("다른 문장") : tr("닫기")}</button><button class="btn" type="button" id="fox-open">${tr("책 보러 가기")}</button></div>
   </div>`;
   m.hidden = false;
   $("#fox-again").onclick = () => all.length > 1 ? openFoxPick() : (m.hidden = true, render());
@@ -2754,35 +2783,35 @@ function meView(){
   const months = Array.from({length: 12}, (_, m) => doneYear.filter(b => new Date(b.finishedAt).getMonth() === m).length);
   const max = Math.max(1, ...months);
   const goal = goalOf(year), pct = goal ? Math.min(100, Math.round(doneYear.length / goal * 100)) : 0;
-  return `<div class="page-title"><h1>${titleIcon("nav-me")}조종사</h1></div>
-  <p class="page-sub">조종사의 비행 일지 · 나의 기록과 백업</p>
+  return `<div class="page-title"><h1>${titleIcon("nav-me")}${tr("조종사")}</h1></div>
+  <p class="page-sub">${tr("조종사의 비행 일지 · 나의 기록과 백업")}</p>
   <div class="logbook">
     <div class="goal-row"><span class="pic">${PIC_CROWN}</span>
-      <span class="g"><span class="tag">왕의 명령 · ${year}년</span>
-        ${goal ? `<b class="num">${doneYear.length} / ${goal}권<small>· ${doneYear.length >= goal ? "명령을 다 지켰어요!" : `${goal - doneYear.length}권 남았어요`}</small></b><span class="goal-bar"><i style="width:${pct}%"></i></span>`
-          : `<b class="num">${doneYear.length}권 읽었어요</b><span class="sub">올해 목표를 정해 보세요</span>`}</span>
-      <button class="lk" type="button" data-goal>${goal ? "바꾸기" : "정하기"}</button></div>
+      <span class="g"><span class="tag">${tr("왕의 명령 ·")} ${year}${tr("년")}</span>
+        ${goal ? `<b class="num">${doneYear.length} / ${goal}${tr("권")}<small>· ${doneYear.length >= goal ? tr("명령을 다 지켰어요!") : `${goal - doneYear.length}${tr("권 남았어요")}`}</small></b><span class="goal-bar"><i style="width:${pct}%"></i></span>`
+          : `<b class="num">${doneYear.length}${tr("권 읽었어요")}</b><span class="sub">${tr("올해 목표를 정해 보세요")}</span>`}</span>
+      <button class="lk" type="button" data-goal>${goal ? tr("바꾸기") : tr("정하기")}</button></div>
     <div class="mini-stats">
-      <span>${GROW_SVG.sprout}<b class="num">${books.filter(b => b.status === "reading").length}</b>읽는 중</span>
-      <span>${GROW_SVG.seed}<b class="num">${books.filter(b => b.status === "want").length}</b>읽고 싶은</span>
-      <span>${titleIcon("nav-quotes", 18)}<b class="num">${allQuotes().length}</b>문장</span>
-      <span>${GROW_SVG.flower}<b class="num">${books.length}</b>정원 전체</span>
+      <span>${GROW_SVG.sprout}<b class="num">${books.filter(b => b.status === "reading").length}</b>${tr("읽는 중")}</span>
+      <span>${GROW_SVG.seed}<b class="num">${books.filter(b => b.status === "want").length}</b>${tr("읽고 싶은")}</span>
+      <span>${titleIcon("nav-quotes", 18)}<b class="num">${allQuotes().length}</b>${tr("문장")}</span>
+      <span>${GROW_SVG.flower}<b class="num">${books.length}</b>${tr("정원 전체")}</span>
     </div>
   </div>
-  <section class="section"><div class="sec-head"><h2>나의 별 지도<small>· 다 읽은 책 하나가 별 하나</small></h2></div>
-    <div class="starmap">${starMap(doneYear)}<div class="cap"><span>1월</span><span>${year}년 · 별 ${doneYear.length}개</span><span>12월</span></div></div>
+  <section class="section"><div class="sec-head"><h2>${tr("나의 별 지도")}<small>${tr("· 다 읽은 책 하나가 별 하나")}</small></h2></div>
+    <div class="starmap">${starMap(doneYear)}<div class="cap"><span>${tr("1월")}</span><span>${year}${tr("년 · 별")} ${doneYear.length}${tr("개")}</span><span>${tr("12월")}</span></div></div>
   </section>
-  <section class="section"><div class="sec-head"><h2>달마다 다 읽은 책</h2></div>
-    <div class="months">${months.map((n, m) => `<div><i class="${n ? "" : "zero"}" style="height:${n ? Math.round(n / max * 70) + 6 : 3}px" title="${m+1}월 ${n}권"></i><small>${m+1}</small></div>`).join("")}</div>
+  <section class="section"><div class="sec-head"><h2>${tr("달마다 다 읽은 책")}</h2></div>
+    <div class="months">${months.map((n, m) => `<div><i class="${n ? "" : "zero"}" style="height:${n ? Math.round(n / max * 70) + 6 : 3}px" title="${m+1}${tr("월")} ${n}${tr("권")}"></i><small>${m+1}</small></div>`).join("")}</div>
   </section>
   <section class="section"><div class="list">
-    <button class="row-card" type="button" data-story>${titleIcon("nav-me", 28)}<span class="t"><h3>첫 만남 이야기 다시 보기</h3><span class="by">사막에 내린 조종사와 책 씨앗 이야기</span></span></button>
-    <a class="row-card" href="${HOWTO_URL}" target="_blank" rel="noopener">${HOWTO_ICON}<span class="t"><h3>사용법 영상 보기</h3><span class="by">1분짜리 8편 · 유튜브에서 천천히 따라 해요</span></span></a>
-    <div class="panel backup"><strong>기록 지키기 · 백업</strong>
-      <p>기록은 이 폰 안에만 있어요(서버로 보내지 않아요). 앱을 지우거나 폰을 바꾸기 전에 백업 파일을 만들어 카톡 나에게 보내기나 드라이브에 두세요.</p>
-      <div class="two"><button class="btn sm" type="button" data-export>백업 저장</button><button class="btn sm line" type="button" data-import>불러오기</button></div>
-      <span class="last">${(() => { try { const d = localStorage.getItem("bt_last_backup"); return d ? `마지막 백업 ${fmtDate(d)}` : "아직 백업한 적이 없어요"; } catch { return ""; } })()}</span></div>
-    <p class="hint" style="text-align:center;font-size:12.5px"><a href="privacy" style="color:inherit">개인정보처리방침</a> · 문의 godot.book612@gmail.com</p>
+    <button class="row-card" type="button" data-story>${titleIcon("nav-me", 28)}<span class="t"><h3>${tr("첫 만남 이야기 다시 보기")}</h3><span class="by">${tr("사막에 내린 조종사와 책 씨앗 이야기")}</span></span></button>
+    <a class="row-card" href="${HOWTO_URL}" target="_blank" rel="noopener">${HOWTO_ICON}<span class="t"><h3>${tr("사용법 영상 보기")}</h3><span class="by">${tr("1분짜리 8편 · 유튜브에서 천천히 따라 해요")}</span></span></a>
+    <div class="panel backup"><strong>${tr("기록 지키기 · 백업")}</strong>
+      <p>${tr("기록은 이 폰 안에만 있어요(서버로 보내지 않아요). 앱을 지우거나 폰을 바꾸기 전에 백업 파일을 만들어 카톡 나에게 보내기나 드라이브에 두세요.")}</p>
+      <div class="two"><button class="btn sm" type="button" data-export>${tr("백업 저장")}</button><button class="btn sm line" type="button" data-import>${tr("불러오기")}</button></div>
+      <span class="last">${(() => { try { const d = localStorage.getItem("bt_last_backup"); return d ? `${tr("마지막 백업")} ${fmtDate(d)}` : tr("아직 백업한 적이 없어요"); } catch { return ""; } })()}</span></div>
+    <p class="hint" style="text-align:center;font-size:12.5px"><a href="privacy" style="color:inherit">${tr("개인정보처리방침")}</a> ${tr("· 문의 godot.book612@gmail.com")}</p>
   </div></section>`;
 }
 
@@ -2793,21 +2822,21 @@ let shareBook = null;
 function openShare(b){
   shareBook = b;
   const m = $("#modal");
-  m.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="친구에게 공유">
-    <h2 style="display:flex;align-items:center;gap:8px">${PIC_LETTER}친구에게 바치는 책</h2>
-    <p class="hint" style="margin-top:-8px">생텍쥐페리가 『어린 왕자』를 ‘어린 시절의 레옹 베르트에게’ 바쳤듯이, 소중한 친구에게 책 한 권을 바쳐 보세요.</p>
-    <label class="share-to">받는 친구 이름 <span class="opt">(쓰지 않으면 ‘친구’)</span>
-      <input id="share-to" class="field" maxlength="12" placeholder="예: 민지" autocomplete="off"></label>
+  m.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="${tr("친구에게 공유")}">
+    <h2 style="display:flex;align-items:center;gap:8px">${PIC_LETTER}${tr("친구에게 바치는 책")}</h2>
+    <p class="hint" style="margin-top:-8px">${tr("생텍쥐페리가 『어린 왕자』를 ‘어린 시절의 레옹 베르트에게’ 바쳤듯이, 소중한 친구에게 책 한 권을 바쳐 보세요.")}</p>
+    <label class="share-to">${tr("받는 친구 이름")} <span class="opt">${tr("(쓰지 않으면 ‘친구’)")}</span>
+      <input id="share-to" class="field" maxlength="12" placeholder="${tr("예: 민지")}" autocomplete="off"></label>
     <div id="share-preview"></div>
     <div class="share-opts">
-      ${b.feeling ? `<label><input id="share-feel" type="checkbox" checked> 내 느낌도 함께 보내기</label>` : ""}
-      ${b.quotes.length ? `<span class="opt-title">함께 보낼 문장</span>
-        <label><input type="radio" name="share-q" value=""> 보내지 않기</label>
+      ${b.feeling ? `<label><input id="share-feel" type="checkbox" checked> ${tr("내 느낌도 함께 보내기")}</label>` : ""}
+      ${b.quotes.length ? `<span class="opt-title">${tr("함께 보낼 문장")}</span>
+        <label><input type="radio" name="share-q" value=""> ${tr("보내지 않기")}</label>
         ${b.quotes.map((q, i) => `<label><input type="radio" name="share-q" value="${esc(q.id)}" ${i === b.quotes.length - 1 ? "checked" : ""}><span class="qtext">${esc(q.text)}</span></label>`).join("")}` : ""}
     </div>
-    <div class="two"><button class="btn ghost" type="button" id="share-go">링크로 보내기</button><button class="btn" type="button" id="share-img">사진으로 보내기</button></div>
-    <p class="hint" style="text-align:center;font-size:12.5px;margin:8px 0 0">사진은 카톡 대화창에 카드가 바로 보여요. 링크는 눌러야 열려요.</p>
-    <div class="share-links"><button class="linkbtn muted" type="button" id="share-copy">링크 복사</button><button class="linkbtn muted" type="button" id="share-close">닫기</button></div>
+    <div class="two"><button class="btn ghost" type="button" id="share-go">${tr("링크로 보내기")}</button><button class="btn" type="button" id="share-img">${tr("사진으로 보내기")}</button></div>
+    <p class="hint" style="text-align:center;font-size:12.5px;margin:8px 0 0">${tr("사진은 카톡 대화창에 카드가 바로 보여요. 링크는 눌러야 열려요.")}</p>
+    <div class="share-links"><button class="linkbtn muted" type="button" id="share-copy">${tr("링크 복사")}</button><button class="linkbtn muted" type="button" id="share-close">${tr("닫기")}</button></div>
   </div>`;
   m.hidden = false;
   const update = () => { $("#share-preview").innerHTML = shareCardHtml(shareData()); };
@@ -2819,21 +2848,21 @@ function openShare(b){
   if(b.cover){ const im = new Image(); im.onload = () => coverImg = im; im.src = "/api/cover?u=" + encodeURIComponent(bigCover(b.cover)); }
   $("#share-img").onclick = async () => {
     const c = document.createElement("canvas"); c.width = 1080; c.height = 1350;
-    try { await Promise.all([document.fonts.load(`600 36px "Pretendard Variable"`, b.title), document.fonts.load("52px Jua", "어린 시절의 Book612")]); } catch {}
+    try { await Promise.all([document.fonts.load(`600 36px "Pretendard Variable"`, b.title), document.fonts.load("52px Jua", tr("어린 시절의 Book612"))]); } catch {}
     drawBookCard(c, shareData(), coverImg);
     sendCardImage(c, `Book612-${b.title.slice(0, 20).replace(/[\\/:*?"<>|]/g, "")}.png`, () => m.hidden = true);
   };
   $("#share-copy").onclick = async () => {
     const url = shareUrl(shareData());
-    try { await navigator.clipboard.writeText(url); toast("링크를 복사했어요. 카톡에 붙여 넣으면 돼요"); }
-    catch { prompt("이 링크를 복사해 주세요", url); }
+    try { await navigator.clipboard.writeText(url); toast(tr("링크를 복사했어요. 카톡에 붙여 넣으면 돼요")); }
+    catch { prompt(tr("이 링크를 복사해 주세요"), url); }
   };
   $("#share-go").onclick = async () => {
     const d = shareData(), url = shareUrl(d);
-    const text = `어린 시절의 ${d.w || "친구"}에게\n\n『${d.t}』${d.a ? " " + d.a : ""}${d.q ? `\n\n“${d.q}”` : ""}\n\nBook612에서 보낸 책 카드예요.`;
+    const text = `${tr("어린 시절의")} ${d.w || tr("친구")}${tr("에게\\n\\n『")}${d.t}』${d.a ? " " + d.a : ""}${d.q ? `\n\n“${d.q}”` : ""}${tr("\\n\\nBook612에서 보낸 책 카드예요.")}`;
     if(navigator.share){
       try { await navigator.share({title: `『${d.t}』`, text, url}); m.hidden = true; }
-      catch(e){ if(e.name !== "AbortError") toast("공유하지 못했어요. 링크 복사를 써 주세요"); }
+      catch(e){ if(e.name !== "AbortError") toast(tr("공유하지 못했어요. 링크 복사를 써 주세요")); }
     } else $("#share-copy").click();
   };
 }
@@ -2845,15 +2874,15 @@ let qsBook = null, qsQuote = null;
 function openQuoteShare(b, q){
   qsBook = b; qsQuote = q;
   const m = $("#modal");
-  m.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="문장 보내기">
-    <h2 style="display:flex;align-items:center;gap:8px">${PIC_LETTER}문장 한 장 보내기</h2>
-    <p class="hint" style="margin-top:-8px">길들인 문장을 카드 한 장으로 만들어 친구에게 보내요.</p>
-    <label class="share-to">받는 친구 이름 <span class="opt">(안 써도 돼요)</span>
-      <input id="qs-to" class="field" maxlength="12" placeholder="예: 민지" autocomplete="off"></label>
-    <div class="qs-wrap"><canvas id="qs-canvas" width="1080" height="1350" aria-label="보낼 문장 카드"></canvas></div>
-    ${q.why ? `<div class="qs-opts"><label><input id="qs-why" type="checkbox"> 여우의 질문에 쓴 내 답도 넣기</label></div>` : ""}
-    <div class="two"><button class="btn ghost" type="button" id="qs-text">글로 보내기</button><button class="btn" type="button" id="qs-img">사진으로 보내기</button></div>
-    <button class="linkbtn muted" type="button" id="qs-close">닫기</button>
+  m.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="${tr("문장 보내기")}">
+    <h2 style="display:flex;align-items:center;gap:8px">${PIC_LETTER}${tr("문장 한 장 보내기")}</h2>
+    <p class="hint" style="margin-top:-8px">${tr("길들인 문장을 카드 한 장으로 만들어 친구에게 보내요.")}</p>
+    <label class="share-to">${tr("받는 친구 이름")} <span class="opt">${tr("(안 써도 돼요)")}</span>
+      <input id="qs-to" class="field" maxlength="12" placeholder="${tr("예: 민지")}" autocomplete="off"></label>
+    <div class="qs-wrap"><canvas id="qs-canvas" width="1080" height="1350" aria-label="${tr("보낼 문장 카드")}"></canvas></div>
+    ${q.why ? `<div class="qs-opts"><label><input id="qs-why" type="checkbox"> ${tr("여우의 질문에 쓴 내 답도 넣기")}</label></div>` : ""}
+    <div class="two"><button class="btn ghost" type="button" id="qs-text">${tr("글로 보내기")}</button><button class="btn" type="button" id="qs-img">${tr("사진으로 보내기")}</button></div>
+    <button class="linkbtn muted" type="button" id="qs-close">${tr("닫기")}</button>
   </div>`;
   m.hidden = false;
   const redraw = () => drawQuoteCard($("#qs-canvas"), qsOpts());
@@ -2861,20 +2890,20 @@ function openQuoteShare(b, q){
   $("#qs-why")?.addEventListener("change", redraw);
   redraw();
   // 글꼴을 받은 뒤 한 번 더 그린다(처음엔 글꼴이 아직 없을 수 있음)
-  Promise.all([document.fonts.load('600 60px "Pretendard Variable"', q.text), document.fonts.load('48px Jua', "Book612 어린 시절의")])
+  Promise.all([document.fonts.load('600 60px "Pretendard Variable"', q.text), document.fonts.load('48px Jua', tr("Book612 어린 시절의"))])
     .then(redraw).catch(() => {});
   $("#qs-close").onclick = () => m.hidden = true;
   $("#qs-text").onclick = async () => {
     const o = qsOpts();
-    const text = `${o.to ? `어린 시절의 ${o.to}에게\n\n` : ""}“${q.text}”\n\n『${b.title}』${b.author ? " " + b.author : ""}${o.pos ? " · " + o.pos : ""}${o.why ? `\n\n그때 나는 이렇게 생각했어요.\n${q.why}` : ""}\n\nBook612에 길들여 둔 문장이에요.`;
+    const text = `${o.to ? `${tr("어린 시절의")} ${o.to}${tr("에게\\n\\n")}` : ""}“${q.text}”\n\n『${b.title}』${b.author ? " " + b.author : ""}${o.pos ? " · " + o.pos : ""}${o.why ? `${tr("\\n\\n그때 나는 이렇게 생각했어요.\\n")}${q.why}` : ""}${tr("\\n\\nBook612에 길들여 둔 문장이에요.")}`;
     if(navigator.share){
       try { await navigator.share({text}); m.hidden = true; return; }
       catch(e){ if(e.name === "AbortError") return; }
     }
-    try { await navigator.clipboard.writeText(text); toast("글을 복사했어요. 카톡에 붙여 넣으면 돼요"); }
-    catch { prompt("이 글을 복사해 주세요", text); }
+    try { await navigator.clipboard.writeText(text); toast(tr("글을 복사했어요. 카톡에 붙여 넣으면 돼요")); }
+    catch { prompt(tr("이 글을 복사해 주세요"), text); }
   };
-  $("#qs-img").onclick = () => sendCardImage($("#qs-canvas"), `Book612-문장-${new Date().toISOString().slice(0, 10)}.png`, () => m.hidden = true);
+  $("#qs-img").onclick = () => sendCardImage($("#qs-canvas"), `${tr("Book612-문장-")}${new Date().toISOString().slice(0, 10)}.png`, () => m.hidden = true);
 
 }
 
@@ -2909,8 +2938,8 @@ function drawQuoteCard(c, o){
   // 위: 헌사 또는 작은 이름표
   ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
   let top = 150;
-  if(o.to){ ctx.font = `54px Jua,${FONT}`; ctx.fillStyle = "#f6c453"; ctx.fillText(`어린 시절의 ${o.to}에게`, W / 2, top); top += 40; }
-  else { ctx.font = `600 32px ${FONT}`; ctx.fillStyle = "rgba(253,243,220,.6)"; ctx.fillText("길들인 문장", W / 2, top - 20); }
+  if(o.to){ ctx.font = `54px Jua,${FONT}`; ctx.fillStyle = "#f6c453"; ctx.fillText(`${tr("어린 시절의")} ${o.to}${tr("에게")}`, W / 2, top); top += 40; }
+  else { ctx.font = `600 32px ${FONT}`; ctx.fillStyle = "rgba(253,243,220,.6)"; ctx.fillText(tr("길들인 문장"), W / 2, top - 20); }
   const bottomTop = H - 300;
   // 문장: 들어갈 때까지 글자를 줄인다
   const maxW = W - 200, boxTop = top + 110, boxH = bottomTop - boxTop - (o.why ? 170 : 40);
@@ -2933,7 +2962,7 @@ function drawQuoteCard(c, o){
   if(o.why){
     ctx.font = `500 30px ${FONT}`; ctx.fillStyle = "rgba(253,243,220,.72)";
     let wy = y + 30;
-    for(const ln of clampLines(wrapText(ctx, `그때 나는 — ${o.why}`, maxW - 60), 3)){ ctx.fillText(ln, W / 2, wy); wy += 44; }
+    for(const ln of clampLines(wrapText(ctx, `${tr("그때 나는 —")} ${o.why}`, maxW - 60), 3)){ ctx.fillText(ln, W / 2, wy); wy += 44; }
   }
   // 책 이름
   ctx.fillStyle = "rgba(253,243,220,.35)"; ctx.fillRect(W / 2 - 40, bottomTop, 80, 3);
@@ -2986,7 +3015,7 @@ function drawBookCard(c, d, coverImg){
   cardSky(ctx, W, H, d.t + (d.q || ""));
   ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
   let y = 120;
-  ctx.font = `52px Jua,${CARD_FONT}`; ctx.fillStyle = "#f6c453"; ctx.fillText(`어린 시절의 ${d.w || "친구"}에게`, W / 2, y);
+  ctx.font = `52px Jua,${CARD_FONT}`; ctx.fillStyle = "#f6c453"; ctx.fillText(`${tr("어린 시절의")} ${d.w || tr("친구")}${tr("에게")}`, W / 2, y);
   y += 40;
   // 표지: 사진이 있으면 사진, 없으면 그린 표지
   const cw = 300, ch = 436, cx = W / 2 - cw / 2;
@@ -3003,9 +3032,9 @@ function drawBookCard(c, d, coverImg){
     ctx.font = `500 24px ${CARD_FONT}`; ctx.fillStyle = "rgba(255,255,255,.8)"; ctx.fillText(clampLines(wrapText(ctx, d.a || "", cw - 60), 1)[0] || "", W / 2 + 8, y + ch - 36);
   }
   if(d.r){ // 추천 리본
-    ctx.font = `700 26px ${CARD_FONT}`; const rw = ctx.measureText("이 책을 추천해요").width + 40;
+    ctx.font = `700 26px ${CARD_FONT}`; const rw = ctx.measureText(tr("이 책을 추천해요")).width + 40;
     roundRect(ctx, W / 2 - rw / 2, y + ch - 22, rw, 46, 23); ctx.fillStyle = "#e4574f"; ctx.fill();
-    ctx.fillStyle = "#fff"; ctx.fillText("이 책을 추천해요", W / 2, y + ch + 10);
+    ctx.fillStyle = "#fff"; ctx.fillText(tr("이 책을 추천해요"), W / 2, y + ch + 10);
   }
   y += ch + (d.r ? 90 : 70);
   // 제목·지은이·상태
@@ -3014,7 +3043,7 @@ function drawBookCard(c, d, coverImg){
   ctx.font = `500 30px ${CARD_FONT}`; ctx.fillStyle = "rgba(253,243,220,.72)";
   const by = [d.a, d.p].filter(Boolean).join(" · ");
   if(by){ ctx.fillText(clampLines(wrapText(ctx, by, maxW), 1)[0], W / 2, y); y += 46; }
-  ctx.fillStyle = "#f6c453"; ctx.fillText(["지금 읽고 있어요", "다 읽었어요", "읽고 싶은 책이에요"][d.s || 0], W / 2, y); y += 30;
+  ctx.fillStyle = "#f6c453"; ctx.fillText([tr("지금 읽고 있어요"), tr("다 읽었어요"), tr("읽고 싶은 책이에요")][d.s || 0], W / 2, y); y += 30;
   // 느낌과 문장은 남은 자리 안에서
   const bottom = H - 150;
   const blocks = [];
@@ -3046,7 +3075,7 @@ function drawBookCard(c, d, coverImg){
 // 그린 카드를 사진으로 보낸다. 사진 보내기를 못 하는 폰·컴퓨터는 내려받는다.
 function sendCardImage(c, name, done){
   c.toBlob(async blob => {
-    if(!blob) return toast("카드를 만들지 못했어요");
+    if(!blob) return toast(tr("카드를 만들지 못했어요"));
     const file = new File([blob], name, {type: "image/png"});
     if(navigator.canShare && navigator.canShare({files: [file]})){
       try { await navigator.share({files: [file]}); done && done(); return; }
@@ -3055,7 +3084,7 @@ function sendCardImage(c, name, done){
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    toast("카드 그림을 저장했어요. 카톡에서 사진으로 보내 주세요");
+    toast(tr("카드 그림을 저장했어요. 카톡에서 사진으로 보내 주세요"));
   }, "image/png");
 }
 
@@ -3081,11 +3110,11 @@ function shareUrl(d){
 // 미리보기 카드 (받는 쪽 s.html과 같은 내용)
 function shareCardHtml(d){
   return `<div class="share-card">
-    <p class="dedi">어린 시절의 ${esc(d.w || "친구")}에게</p>
-    ${d.r ? `<span class="rec">이 책을 추천해요</span>` : ""}
+    <p class="dedi">${tr("어린 시절의")} ${esc(d.w || tr("친구"))}${tr("에게")}</p>
+    ${d.r ? `<span class="rec">${tr("이 책을 추천해요")}</span>` : ""}
     <div class="top">${cover({title: d.t, author: d.a, cover: d.c}, "md")}<div class="t"><span class="hint" style="font-size:12.5px">${esc(d.g || "")}</span>
       <h3>${esc(d.t)}</h3><span class="by">${esc([d.a, d.p].filter(Boolean).join(" · "))}</span>
-      <span class="by">${["지금 읽고 있어요", "다 읽었어요", "읽고 싶은 책이에요"][d.s || 0]}</span></div></div>
+      <span class="by">${[tr("지금 읽고 있어요"), tr("다 읽었어요"), tr("읽고 싶은 책이에요")][d.s || 0]}</span></div></div>
     ${d.f ? `<p class="feel">${esc(d.f)}</p>` : ""}
     ${d.q ? `<p class="q"><span class="ul">${esc(d.q)}</span>${d.qp ? ` <span class="hint num" style="font-size:12px">${esc(d.qp)}</span>` : ""}</p>` : ""}
   </div>`;
@@ -3127,20 +3156,20 @@ function showPopular(){
   if(page) page.innerHTML = popularBox(20);
 }
 
-const popSeg = () => `<div class="mini-seg" role="group" aria-label="기간">
-  <button type="button" data-pop="week" aria-pressed="${popularPeriod === "week"}">주간</button>
-  <button type="button" data-pop="month" aria-pressed="${popularPeriod === "month"}">월간</button></div>`;
+const popSeg = () => `<div class="mini-seg" role="group" aria-label="${tr("기간")}">
+  <button type="button" data-pop="week" aria-pressed="${popularPeriod === "week"}">${tr("주간")}</button>
+  <button type="button" data-pop="month" aria-pressed="${popularPeriod === "month"}">${tr("월간")}</button></div>`;
 
 function popularSection(){
   return `<section class="section" id="popular-sec"${popularState[popularPeriod] === "error" ? " hidden" : ""}>
-    <div class="sec-head"><h2>${PIC_TRAIN}다른 별에서는<small>· 베스트셀러</small></h2>${popSeg()}</div>
+    <div class="sec-head"><h2>${PIC_TRAIN}${tr("다른 별에서는")}<small>${tr("· 베스트셀러")}</small></h2>${popSeg()}</div>
     <div id="popular-box">${popularBox(5)}</div>
   </section>`;
 }
 
 function popularBox(n){
   const st = popularState[popularPeriod], d = popular[popularPeriod];
-  if(st === "error") return oops("순위를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.");
+  if(st === "error") return oops(tr("순위를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요."));
   if(st !== "ok" || !d) return waiting("popular");
   const short = s => s.slice(5).replace("-", ".");
   const mineIsbn = new Set(books.map(b => b.isbn.replace(/\D/g, "")).filter(Boolean));
@@ -3148,14 +3177,14 @@ function popularBox(n){
   return `<div class="ranks">${d.items.slice(0, n).map((it, i) => `<button class="rank-row" type="button" data-pop-item="${i}">
       <span class="no num${it.rank <= 3 ? " top" : ""}">${it.rank}</span>${cover(it, "sm")}
       <span class="t"><h3>${esc(it.title)}</h3><span class="by">${esc([it.author, it.publisher].filter(Boolean).join(" · "))}</span></span>
-      ${mineIsbn.has(it.isbn) || mineTitle.has(titleKey(it.title)) ? `<span class="mine">정원에 있음</span>` : ""}</button>`).join("")}</div>
-    ${n < d.items.length ? `<button class="btn ghost more-btn" type="button" data-go="#/popular/${popularPeriod}">더 보기 (${d.items.length}위까지)</button>` : ""}
-    <p class="src-note">${d.kind === "bestseller" ? `${popularPeriod === "month" ? "이번 달" : "이번 주"} 많이 팔린 책 · 예스24 베스트셀러(국내도서)` : `전국 공공도서관에서 많이 빌린 책 · ${short(d.start)}~${short(d.end)} · 도서관 정보나루`}</p>`;
+      ${mineIsbn.has(it.isbn) || mineTitle.has(titleKey(it.title)) ? `<span class="mine">${tr("정원에 있음")}</span>` : ""}</button>`).join("")}</div>
+    ${n < d.items.length ? `<button class="btn ghost more-btn" type="button" data-go="#/popular/${popularPeriod}">${tr("더 보기 (")}${d.items.length}${tr("위까지)")}</button>` : ""}
+    <p class="src-note">${d.kind === "bestseller" ? `${popularPeriod === "month" ? tr("이번 달") : tr("이번 주")} ${tr("많이 팔린 책 · 예스24 베스트셀러(국내도서)")}` : `${tr("전국 공공도서관에서 많이 빌린 책 ·")} ${short(d.start)}~${short(d.end)} ${tr("· 도서관 정보나루")}`}</p>`;
 }
 
 function popularView(){
-  return `<div class="topbar"><button class="back" type="button" data-back aria-label="뒤로">${ICON_BACK}</button><h1>다른 별에서는</h1>${popSeg()}</div>
-  <p class="page-sub" style="margin:0 0 10px">${PIC_TRAIN}요즘 서점에서 많이 팔리는 책</p>
+  return `<div class="topbar"><button class="back" type="button" data-back aria-label="${tr("뒤로")}">${ICON_BACK}</button><h1>${tr("다른 별에서는")}</h1>${popSeg()}</div>
+  <p class="page-sub" style="margin:0 0 10px">${PIC_TRAIN}${tr("요즘 서점에서 많이 팔리는 책")}</p>
   <div id="popular-page" style="margin-top:6px">${popularBox(20)}</div>`;
 }
 
@@ -3175,13 +3204,13 @@ function openPopularSheet(it){
   const mine = books.find(b => (it.isbn && b.isbn.replace(/\D/g, "") === it.isbn) || titleKey(b.title) === titleKey(it.title));
   m.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(it.title)}">
     <div style="display:flex;gap:14px">${cover(it, "md")}<div style="min-width:0;display:flex;flex-direction:column;gap:3px">
-      <span class="hint" style="font-size:12.5px">${it.rank}위${it.genre ? " · " + esc(it.genre) : ""}</span>
+      <span class="hint" style="font-size:12.5px">${it.rank}${tr("위")}${it.genre ? " · " + esc(it.genre) : ""}</span>
       <h2 style="line-height:1.35">${esc(it.title)}</h2>
       <span class="hint" style="font-size:13.5px">${esc([it.author, it.publisher, it.year].filter(Boolean).join(" · "))}</span></div></div>
-    <div id="pop-sum" class="hint" style="font-size:13.5px;line-height:1.6;max-height:34vh;overflow-y:auto;color:var(--text-2)">책 소개를 불러오는 중…</div>
-    ${mine ? `<p class="hint">이미 정원에 있는 책이에요. (${STATUS_LABEL[mine.status]})</p>
-      <div class="two"><button class="btn ghost" type="button" id="pop-close">닫기</button><button class="btn" type="button" id="pop-open">책 보러 가기</button></div>`
-    : `<div class="two pop-btns"><button class="btn ghost" type="button" id="pop-close">닫기</button><button class="btn" type="button" id="pop-add">읽고 싶은 책에 담기</button></div>`}
+    <div id="pop-sum" class="hint" style="font-size:13.5px;line-height:1.6;max-height:34vh;overflow-y:auto;color:var(--text-2)">${tr("책 소개를 불러오는 중…")}</div>
+    ${mine ? `<p class="hint">${tr("이미 정원에 있는 책이에요. (")}${STATUS_LABEL[mine.status]})</p>
+      <div class="two"><button class="btn ghost" type="button" id="pop-close">${tr("닫기")}</button><button class="btn" type="button" id="pop-open">${tr("책 보러 가기")}</button></div>`
+    : `<div class="two pop-btns"><button class="btn ghost" type="button" id="pop-close">${tr("닫기")}</button><button class="btn" type="button" id="pop-add">${tr("읽고 싶은 책에 담기")}</button></div>`}
   </div>`;
   m.hidden = false;
   $("#pop-close").onclick = () => m.hidden = true;
@@ -3193,10 +3222,10 @@ function openPopularSheet(it){
     } catch {}
     return {};
   })();
-  infoP.then(info => { const el = $("#pop-sum"); if(el) el.textContent = info.summary || "책 소개를 찾지 못했어요."; });
+  infoP.then(info => { const el = $("#pop-sum"); if(el) el.textContent = info.summary || tr("책 소개를 찾지 못했어요."); });
   if(mine) $("#pop-open").onclick = () => { m.hidden = true; go("#/book/" + encodeURIComponent(mine.id)); };
   else $("#pop-add").onclick = async () => {
-    const btn = $("#pop-add"); btn.disabled = true; btn.textContent = "담는 중…";
+    const btn = $("#pop-add"); btn.disabled = true; btn.textContent = tr("담는 중…");
     // 카카오 책 정보로 소개·표지를 채우고, 위키백과 작가 소개도 함께 (못 가져오면 순위 정보만으로)
     const info = await infoP;
     const bio = await fetchAuthorBio(info.author || it.author, it.title);
@@ -3216,19 +3245,19 @@ const saveGoals = g => { try { localStorage.setItem("bt_goals", JSON.stringify(g
 const goalOf = year => +loadGoals()[year] || 0;
 function openGoalSheet(){
   const year = new Date().getFullYear(), m = $("#modal");
-  m.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="올해 목표">
+  m.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="${tr("올해 목표")}">
     <div class="ask-pic">${PIC_CROWN.replace(/28/g, "44")}</div>
-    <h2 style="text-align:center">${year}년에 몇 권 읽을까요?</h2>
-    <p class="hint" style="text-align:center">왕은 지킬 수 있는 명령만 내려요. 0을 넣으면 목표를 지워요.</p>
-    <input id="goal-input" class="field" inputmode="numeric" maxlength="3" value="${goalOf(year) || ""}" placeholder="예: 12" style="text-align:center;font-size:22px;font-weight:700">
-    <div class="two"><button class="btn ghost" type="button" id="goal-no">취소</button><button class="btn" type="button" id="goal-yes">정하기</button></div></div>`;
+    <h2 style="text-align:center">${year}${tr("년에 몇 권 읽을까요?")}</h2>
+    <p class="hint" style="text-align:center">${tr("왕은 지킬 수 있는 명령만 내려요. 0을 넣으면 목표를 지워요.")}</p>
+    <input id="goal-input" class="field" inputmode="numeric" maxlength="3" value="${goalOf(year) || ""}" placeholder="${tr("예: 12")}" style="text-align:center;font-size:22px;font-weight:700">
+    <div class="two"><button class="btn ghost" type="button" id="goal-no">${tr("취소")}</button><button class="btn" type="button" id="goal-yes">${tr("정하기")}</button></div></div>`;
   m.hidden = false;
   const inp = $("#goal-input"); inp.focus();
   $("#goal-no").onclick = () => m.hidden = true;
   $("#goal-yes").onclick = () => {
     const n = Math.min(999, parseInt(inp.value.replace(/\D/g, ""), 10) || 0);
     const g = loadGoals(); if(n) g[year] = n; else delete g[year]; saveGoals(g);
-    m.hidden = true; render(); toast(n ? `올해 ${n}권, 명령을 내렸어요` : "목표를 지웠어요");
+    m.hidden = true; render(); toast(n ? `${tr("올해")} ${n}${tr("권, 명령을 내렸어요")}` : tr("목표를 지웠어요"));
   };
 }
 
@@ -3237,13 +3266,13 @@ const blobDataUrl = blob => new Promise((res, rej) => { const r = new FileReader
 function askBackup(){
   if(!pictures.length && !voices.size) return exportBackup(false);
   const mb = [...pictures, ...voices.values()].reduce((n, p) => n + (p.blob?.size || 0), 0) * 1.37 / 1048576;
-  const what = [pictures.length && `그림 ${pictures.length}장`, voices.size && `목소리 ${voices.size}개`].filter(Boolean).join("·");
-  const label = [pictures.length && "그림", voices.size && "목소리"].filter(Boolean).join("·");
+  const what = [pictures.length && `${tr("그림")} ${pictures.length}${tr("장")}`, voices.size && `${tr("목소리")} ${voices.size}${tr("개")}`].filter(Boolean).join("·");
+  const label = [pictures.length && tr("그림"), voices.size && tr("목소리")].filter(Boolean).join("·");
   const m = $("#modal");
-  m.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="백업 저장"><h2>무엇을 백업할까요?</h2>
-    <p class="hint">${what}${josa(what, "을", "를")} 넣으면 파일이 약 ${mb < 0.1 ? "0.1" : mb.toFixed(1)}MB가 돼요. 카톡으로 보내기 어려우면 드라이브에 올려 주세요.</p>
-    <div class="two"><button class="btn ghost" type="button" id="bk-light">기록만</button><button class="btn" type="button" id="bk-full">${label}까지</button></div>
-    <button class="linkbtn muted" type="button" id="bk-close">닫기</button></div>`;
+  m.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="${tr("백업 저장")}"><h2>${tr("무엇을 백업할까요?")}</h2>
+    <p class="hint">${what}${josa(what, "을", "를")} ${tr("넣으면 파일이 약")} ${mb < 0.1 ? "0.1" : mb.toFixed(1)}${tr("MB가 돼요. 카톡으로 보내기 어려우면 드라이브에 올려 주세요.")}</p>
+    <div class="two"><button class="btn ghost" type="button" id="bk-light">${tr("기록만")}</button><button class="btn" type="button" id="bk-full">${label}${tr("까지")}</button></div>
+    <button class="linkbtn muted" type="button" id="bk-close">${tr("닫기")}</button></div>`;
   m.hidden = false;
   $("#bk-close").onclick = () => m.hidden = true;
   $("#bk-light").onclick = () => { m.hidden = true; exportBackup(false); };
@@ -3253,7 +3282,7 @@ async function exportBackup(withPics){
   const head = {app: "BOOKTRACK", version: 1, exportedAt: nowIso(), books, goals: loadGoals()};
   const parts = [JSON.stringify(head, null, 2)];
   if(withPics){
-    toast("그림과 목소리를 모으는 중이에요…");
+    toast(tr("그림과 목소리를 모으는 중이에요…"));
     // 큰 문자열 하나로 합치면 폰 메모리가 모자랄 수 있어 조각으로 이어 붙인다
     parts[0] = parts[0].replace(/\s*\}\s*$/, "") + ',\n  "pictures": [';
     let first = true;
@@ -3284,7 +3313,7 @@ async function exportBackup(withPics){
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   try { localStorage.setItem("bt_last_backup", nowIso()); } catch {}
-  toast("백업 파일을 저장했어요");
+  toast(tr("백업 파일을 저장했어요"));
   if(parseRoute().name === "me") render();
 }
 
@@ -3307,8 +3336,8 @@ function normalizeBook(x){
 
 async function importBackup(file){
   let data;
-  try { data = JSON.parse(await file.text()); } catch { return toast("백업 파일을 읽지 못했어요"); }
-  if(!data || data.app !== "BOOKTRACK" || !Array.isArray(data.books)) return toast("Book612 백업 파일이 아니에요");
+  try { data = JSON.parse(await file.text()); } catch { return toast(tr("백업 파일을 읽지 못했어요")); }
+  if(!data || data.app !== "BOOKTRACK" || !Array.isArray(data.books)) return toast(tr("Book612 백업 파일이 아니에요"));
   // 목표는 이 폰에 없는 해만 백업에서 가져온다
   if(data.goals && typeof data.goals === "object"){ const g = loadGoals(); for(const [y, n] of Object.entries(data.goals)) if(!g[y] && +n > 0) g[y] = +n; saveGoals(g); }
   let added = 0, updated = 0;
@@ -3338,7 +3367,7 @@ async function importBackup(file){
     } catch(e){ console.error(e); }
   }
   render();
-  toast(`새 책 ${added}권, 고친 책 ${updated}권${picAdded ? `, 그림 ${picAdded}장` : ""}${voiceAdded ? `, 목소리 ${voiceAdded}개` : ""}을 불러왔어요`);
+  toast(`${tr("새 책")} ${added}${tr("권, 고친 책")} ${updated}${tr("권")}${picAdded ? `${tr(", 그림")} ${picAdded}${tr("장")}` : ""}${voiceAdded ? `${tr(", 목소리")} ${voiceAdded}${tr("개")}` : ""}${tr("을 불러왔어요")}`);
 }
 
 // ───────────────────────── 버튼 처리 ─────────────────────────
@@ -3397,13 +3426,13 @@ document.addEventListener("click", e => {
   if(t.dataset.dcolor){ drawColor = t.dataset.dcolor; drawErase = false; const k = window.scrollY; $("#draw-holder").removeChild(drawC); render(); window.scrollTo(0, k); return; }
   if(t.dataset.dsize){ drawSize = +t.dataset.dsize; drawErase = false; const k = window.scrollY; $("#draw-holder").removeChild(drawC); render(); window.scrollTo(0, k); return; }
   if(t.hasAttribute("data-derase")){ drawErase = !drawErase; const k = window.scrollY; $("#draw-holder").removeChild(drawC); render(); window.scrollTo(0, k); return; }
-  if(t.hasAttribute("data-dundo")){ const h = drawHist.pop(); if(h) drawC.getContext("2d").putImageData(h, 0, 0); else toast("되돌릴 것이 없어요"); if(h) drawDirty = true; return; }
+  if(t.hasAttribute("data-dundo")){ const h = drawHist.pop(); if(h) drawC.getContext("2d").putImageData(h, 0, 0); else toast(tr("되돌릴 것이 없어요")); if(h) drawDirty = true; return; }
   if(t.hasAttribute("data-dclear")){ const x = drawC.getContext("2d"); drawHist.push(x.getImageData(0, 0, DRAW_W, DRAW_H)); if(drawHist.length > 8) drawHist.shift(); drawClear(); drawDirty = false; return; }
   if(t.hasAttribute("data-dsave")) return openDrawSaveSheet();
   if(t.hasAttribute("data-goal")) return openGoalSheet();
   if(t.hasAttribute("data-story")) return openStory();
   if(t.hasAttribute("data-foxpick")) return openFoxPick();
-  if(t.hasAttribute("data-listenall")) return openListen(orderedQuotes(), "길들인 문장");
+  if(t.hasAttribute("data-listenall")) return openListen(orderedQuotes(), tr("길들인 문장"));
   if(t.hasAttribute("data-rose")) return openFoxPick();
   if(t.dataset.letter) return openLetterReply(t.dataset.letter);
   if(t.hasAttribute("data-import")) return $("#import-file").click();
@@ -3412,21 +3441,21 @@ document.addEventListener("click", e => {
   if(t.dataset.status){
     if(cur.status === t.dataset.status) return;
     cur.status = t.dataset.status;
-    if(cur.status === "done"){ cur.finishedAt = nowIso(); cur.startedAt ||= nowIso(); celebrate("flower", "꽃이 피었어요", "다 읽었어요. 별 하나가 나의 별 지도에 박혔어요"); }
-    else if(cur.status === "reading"){ cur.finishedAt = ""; cur.startedAt ||= nowIso(); celebrate("sprout", "새싹이 돋았어요", "오늘부터 읽는 중이에요"); }
-    else { cur.startedAt = ""; cur.finishedAt = ""; toast("읽고 싶은 책으로 옮겼어요"); }
+    if(cur.status === "done"){ cur.finishedAt = nowIso(); cur.startedAt ||= nowIso(); celebrate("flower", tr("꽃이 피었어요"), tr("다 읽었어요. 별 하나가 나의 별 지도에 박혔어요")); }
+    else if(cur.status === "reading"){ cur.finishedAt = ""; cur.startedAt ||= nowIso(); celebrate("sprout", tr("새싹이 돋았어요"), tr("오늘부터 읽는 중이에요")); }
+    else { cur.startedAt = ""; cur.finishedAt = ""; toast(tr("읽고 싶은 책으로 옮겼어요")); }
     saveBook(cur); return render();
   }
   if(t.hasAttribute("data-rec")){
-    cur.rec = !cur.rec; toast(cur.rec ? "추천 목록에 넣었어요" : "추천 목록에서 뺐어요");
+    cur.rec = !cur.rec; toast(cur.rec ? tr("추천 목록에 넣었어요") : tr("추천 목록에서 뺐어요"));
     saveBook(cur); return render();
   }
   if(t.hasAttribute("data-more")){ summaryOpen = !summaryOpen; return render(); }
   if(t.hasAttribute("data-findbio")){
-    t.disabled = true; t.textContent = "찾는 중…";
+    t.disabled = true; t.textContent = tr("찾는 중…");
     return fetchAuthorBio(cur.author, cur.title).then(async bio => {
-      if(bio){ cur.authorBio = bio.bio; cur.authorBioUrl = bio.url; await saveBook(cur); toast("작가 소개를 가져왔어요"); }
-      else toast("위키백과에서 찾지 못했어요. 수정에서 직접 쓸 수 있어요");
+      if(bio){ cur.authorBio = bio.bio; cur.authorBioUrl = bio.url; await saveBook(cur); toast(tr("작가 소개를 가져왔어요")); }
+      else toast(tr("위키백과에서 찾지 못했어요. 수정에서 직접 쓸 수 있어요"));
       if(findBook(cur.id) && parseRoute().arg === cur.id) render();
     });
   }
@@ -3436,17 +3465,17 @@ document.addEventListener("click", e => {
   if(t.dataset.myvoice){ const q = cur.quotes.find(x => x.id === t.dataset.myvoice); if(q) openVoiceSheet(cur, q); return; }
   if(t.dataset.delquote){
     const id = t.dataset.delquote;
-    return ask(`<span class="ask-pic">${PIC_SNAKE}</span>이 문장을 지울까요?<small>지운 문장은 되돌릴 수 없어요.</small>`, "지우기", () => {
-      cur.quotes = cur.quotes.filter(q => q.id !== id); saveBook(cur); dropVoice(id); render(); toast("문장을 지웠어요");
+    return ask(`<span class="ask-pic">${PIC_SNAKE}</span>${tr("이 문장을 지울까요?")}<small>${tr("지운 문장은 되돌릴 수 없어요.")}</small>`, tr("지우기"), () => {
+      cur.quotes = cur.quotes.filter(q => q.id !== id); saveBook(cur); dropVoice(id); render(); toast(tr("문장을 지웠어요"));
     }, true);
   }
   if(t.hasAttribute("data-delbook")){
-    return ask(`<span class="ask-pic">${PIC_SNAKE}</span>『${esc(cur.title)}』${josa(cur.title, "을", "를")} 지울까요?<small>한번 떠난 책은 돌아오지 않아요. 느낌과 길들인 문장(내 목소리 녹음 포함)도 함께 지워져요. 그림 상자의 그림은 남아요.</small>`, "지우기", async () => {
+    return ask(`<span class="ask-pic">${PIC_SNAKE}</span>『${esc(cur.title)}』${josa(cur.title, "을", "를")} ${tr("지울까요?")}<small>${tr("한번 떠난 책은 돌아오지 않아요. 느낌과 길들인 문장(내 목소리 녹음 포함)도 함께 지워져요. 그림 상자의 그림은 남아요.")}</small>`, tr("지우기"), async () => {
       books = books.filter(b => b !== cur);
       try { await dbDelete(cur.id); } catch(e){ console.error(e); }
       for(const p of pictures.filter(x => x.bookId === cur.id)){ p.bookId = ""; try { await picPut(p); } catch(e){ console.error(e); } }
       for(const q of cur.quotes) await dropVoice(q.id);
-      toast("책을 지웠어요"); goReplace("#/shelf/" + shelfFilter);
+      toast(tr("책을 지웠어요")); goReplace("#/shelf/" + shelfFilter);
     }, true);
   }
 });
@@ -3466,16 +3495,16 @@ document.addEventListener("input", e => {
     const m = $("#isbn-msg"); m.textContent = ""; m.style.color = "";
     if(digits.length === 13){
       if(isbn13ok(digits)) $("[data-isbnform]").requestSubmit();
-      else { m.textContent = "숫자가 맞지 않아요. 바코드 아래 숫자를 다시 확인해 주세요."; m.style.color = "var(--coral-ink)"; }
+      else { m.textContent = tr("숫자가 맞지 않아요. 바코드 아래 숫자를 다시 확인해 주세요."); m.style.color = "var(--coral-ink)"; }
     }
     return;
   }
   if(!e.target.hasAttribute("data-feel")) return;
   const r = parseRoute(), cur = findBook(r.arg); if(!cur) return;
   cur.feeling = e.target.value;
-  $("#feel-state").textContent = "쓰는 중…";
+  $("#feel-state").textContent = tr("쓰는 중…");
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(async () => { await saveBook(cur); const s = $("#feel-state"); if(s) s.textContent = "저장됨"; }, 600);
+  saveTimer = setTimeout(async () => { await saveBook(cur); const s = $("#feel-state"); if(s) s.textContent = tr("저장됨"); }, 600);
 });
 
 document.addEventListener("submit", async e => {
@@ -3484,7 +3513,7 @@ document.addEventListener("submit", async e => {
 
   if(f.hasAttribute("data-lookupform")){
     const q = $("#lookup-input").value.replace(/\s+/g, " ").trim();
-    if(q.length < 2){ toast("두 글자 이상 넣어 주세요"); return; }
+    if(q.length < 2){ toast(tr("두 글자 이상 넣어 주세요")); return; }
     $("#lookup-input").blur();
     // ISBN 숫자를 넣었으면 바로 그 책으로
     const digits = q.replace(/[^0-9Xx]/g, "");
@@ -3494,7 +3523,7 @@ document.addEventListener("submit", async e => {
 
   if(f.hasAttribute("data-isbnform")){
     let v = $("#isbn-input").value.replace(/[^0-9Xx]/g, "").toUpperCase();
-    if(!/^(\d{13}|\d{9}[\dX])$/.test(v) || (v.length === 13 && !isbn13ok(v))){ toast("숫자 13자리를 다시 확인해 주세요"); return; }
+    if(!/^(\d{13}|\d{9}[\dX])$/.test(v) || (v.length === 13 && !isbn13ok(v))){ toast(tr("숫자 13자리를 다시 확인해 주세요")); return; }
     stopScan(); $("#isbn-input").blur();
     return lookupIsbn(v, "typed");
   }
@@ -3506,9 +3535,9 @@ document.addEventListener("submit", async e => {
     stopVoice();
     if(b && box && box.dirty){
       try {
-        if(box.blob){ await saveVoice({id: qid, bookId: b.id, blob: box.blob, dur: box.dur, createdAt: nowIso()}); waterRose(); toast("내 목소리로 남겼어요"); }
-        else { await dropVoice(qid); toast("녹음을 지웠어요"); }
-      } catch(e){ console.error(e); toast("저장하지 못했어요"); }
+        if(box.blob){ await saveVoice({id: qid, bookId: b.id, blob: box.blob, dur: box.dur, createdAt: nowIso()}); waterRose(); toast(tr("내 목소리로 남겼어요")); }
+        else { await dropVoice(qid); toast(tr("녹음을 지웠어요")); }
+      } catch(e){ console.error(e); toast(tr("저장하지 못했어요")); }
     }
     m.hidden = true; render();
     return;
@@ -3519,10 +3548,10 @@ document.addEventListener("submit", async e => {
     const m = $("#modal"), b = findBook(m.dataset.book); if(!b) return;
     const q = b.quotes.find(x => x.id === m.dataset.quote); if(!q) return;
     const text = $("#lt-text").value.trim();
-    if(!text){ $("#lt-text").focus(); toast("지금의 생각을 적어 주세요"); return; }
+    if(!text){ $("#lt-text").focus(); toast(tr("지금의 생각을 적어 주세요")); return; }
     q.notes = [...(q.notes || []), {text, at: nowIso()}];
     await saveBook(b); waterRose();
-    m.hidden = true; render(); toast("그때의 나에게 답장을 보냈어요");
+    m.hidden = true; render(); toast(tr("그때의 나에게 답장을 보냈어요"));
     return;
   }
 
@@ -3530,15 +3559,15 @@ document.addEventListener("submit", async e => {
   if(f.hasAttribute("data-quickform")){
     const b = findBook($("#modal").dataset.book); if(!b) return;
     const text = $("#qq-text").value.trim();
-    if(!text){ $("#qq-text").focus(); toast("문장을 적어 주세요"); return; }
+    if(!text){ $("#qq-text").focus(); toast(tr("문장을 적어 주세요")); return; }
     const box = mvBox; if(box) await box.finish();
     stopVoice();
     const why = $("#qq-why").value.trim();
     const qid = newId();
     b.quotes.push({id: qid, text, page: $("#qq-page").value.trim(), createdAt: nowIso(), ...(why ? {why, whyQ: $("#qq-whyq").textContent} : {})});
     await saveBook(b); waterRose();
-    if(box && box.blob){ try { await saveVoice({id: qid, bookId: b.id, blob: box.blob, dur: box.dur, createdAt: nowIso()}); } catch(e){ console.error(e); toast("목소리를 저장하지 못했어요"); } }
-    $("#modal").hidden = true; render(); celebrate("fox", "길들였어요", "이 문장은 이제 나에게 하나뿐인 문장이에요");
+    if(box && box.blob){ try { await saveVoice({id: qid, bookId: b.id, blob: box.blob, dur: box.dur, createdAt: nowIso()}); } catch(e){ console.error(e); toast(tr("목소리를 저장하지 못했어요")); } }
+    $("#modal").hidden = true; render(); celebrate("fox", tr("길들였어요"), tr("이 문장은 이제 나에게 하나뿐인 문장이에요"));
     return;
   }
 
@@ -3554,7 +3583,7 @@ document.addEventListener("submit", async e => {
       // 위키백과 소개를 손으로 고쳤으면 더 이상 '위키백과에서 가져옴'이 아니다
       if(fields.authorBio !== cur.authorBio) fields.authorBioUrl = "";
       Object.assign(cur, fields); await saveBook(cur);
-      toast("저장했어요"); history.back();
+      toast(tr("저장했어요")); history.back();
     } else {
       const st = pickedStatus(f); rememberFormat(fields.format);
       const fill = draftFill.title === title ? draftFill : {};  // 고른 책과 제목이 그대로일 때만 표지를 씀
@@ -3617,7 +3646,7 @@ const STORY = [
       <rect x="20" y="40" width="62" height="4" rx="2" fill="#f6c453"/>
       <path d="M100 20v20" stroke="#fdf3dc" stroke-width="3" stroke-linecap="round" transform="rotate(25 100 30)"/>
       <circle cx="52" cy="52" r="5" fill="none" stroke="#fdf3dc" stroke-width="2.4"/></g>`,
-   h: "사막 한가운데,<br>비행기가 멈춰 섰어요", p: "조종사는 혼자였어요.<br>머리 위엔 별만 가득했죠."},
+   h: tr("사막 한가운데,<br>비행기가 멈춰 섰어요"), p: tr("조종사는 혼자였어요.<br>머리 위엔 별만 가득했죠.")},
   {svg: `${STARS([[30,30,1.3],[110,50,1.1],[190,25,1.5],[250,75,1],[315,40,1.3],[70,95,1]], 28, 2, (x, y) => y > 160 || (x > 140 && x < 220 && y > 100))}
     <g class="st-shoot"><path d="M300 30l-34 17" stroke="#f6c453" stroke-width="2" stroke-linecap="round"/><circle cx="300" cy="30" r="2.4" fill="#fff"/></g>
     <path d="M0 205 Q120 150 230 185 T340 175 V250 H0z" fill="#c9a86a"/><path d="M0 225 Q90 205 180 226 T340 218 V250 H0z" fill="#b08d52"/>
@@ -3625,7 +3654,7 @@ const STORY = [
       <path d="M14 22c-2 0-3 1-3 3l-3 34h28l-3-34c0-2-1-3-3-3z" fill="#4f8a63"/><path d="M8 58l-2 8h32l-2-8z" fill="#3d6f50"/>
       <circle cx="22" cy="12" r="10" fill="#f6c453"/><path d="M13 9c2-8 16-8 18 0-3-3-6-4-9-4s-6 1-9 4z" fill="#e0a823"/>
       <g class="st-scarf"><path d="M30 22c10-2 20 2 30-3-6 6-18 10-30 8z" fill="#f6c453"/></g><path d="M13 22h18v5H13z" fill="#f6c453"/></g></g>`,
-   h: "그때, 아주 작은<br>목소리가 들렸어요", p: "모래 언덕 위에 낯선 아이가<br>별을 올려다보고 있었어요."},
+   h: tr("그때, 아주 작은<br>목소리가 들렸어요"), p: tr("모래 언덕 위에 낯선 아이가<br>별을 올려다보고 있었어요.")},
   {svg: `${STARS([[40,45,1.4],[300,150,1.3],[70,150,1],[110,80,1.1],[160,22,1.2],[30,210,1]], 30, 3, (x, y) => Math.hypot(x - 170, y - 182) < 70 || (x > 150 && x < 270 && y > 40 && y < 125))}
     <path class="st-tw" d="M60 60l2.2 5 5 .6-3.8 3.3 1.1 5-4.5-2.6-4.5 2.6 1.1-5-3.8-3.3 5-.6z" fill="#f6c453"/>
     <circle cx="170" cy="182" r="62" fill="#f5eedc"/><path d="M170 120a62 62 0 0 1 0 124a76 76 0 0 0 0-124z" fill="#c9b893" opacity=".5"/>
@@ -3639,18 +3668,18 @@ const STORY = [
       <rect x="-34" y="-10" width="11" height="9" rx="2" fill="#3b5ba8" transform="rotate(26 -28 -5)"/><rect x="6" y="6" width="26" height="4" rx="2" fill="#fdf3dc" opacity=".35"/></g></g>
     <g transform="translate(188 74)">${[[0,0,1.9],[-4,2,2.2],[3,3,2.5],[-1,5,2.75]].map(([x, y, d]) => `<ellipse class="st-drop" style="animation-delay:${d}s" cx="${x}" cy="${y}" rx="1.5" ry="2.5" fill="#8ec5ff"/>`).join("")}</g>
     <g transform="translate(170 106)"><ellipse class="st-splash" style="animation-delay:1.9s" cx="0" cy="0" rx="9" ry="2.4" fill="none" stroke="#8ec5ff" stroke-width="1.2"/></g>`,
-   h: "“내 문장 길들여 줄래?”", p: "책을 읽고, 마음에 남은 문장을 가꿔 줘.<br>언제든 다시 꺼내 볼 수 있게."},
+   h: tr("“내 문장 길들여 줄래?”"), p: tr("책을 읽고, 마음에 남은 문장을 가꿔 줘.<br>언제든 다시 꺼내 볼 수 있게.")},
 ];
 const storySeen = () => { try { return localStorage.getItem("bt_story_seen") === "1"; } catch { return true; } };
 function openStory(){
   let i = 0;
   const el = document.createElement("div");
-  el.className = "story"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", "첫 만남 이야기");
+  el.className = "story"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", tr("첫 만남 이야기"));
   // 화면 전체 밤하늘에도 작은 별을 뿌린다(그림 밖 위아래가 비어 보이지 않게)
   const sky = Array.from({length: 46}, (_, i) => { const r = scatter(i * 5 + 401) > .82 ? 1.5 : .9;
     return `<circle class="st-tw" style="animation-delay:${((i * .43) % 2.8).toFixed(2)}s" cx="${(scatter(i * 5 + 402) * 400).toFixed(1)}" cy="${(scatter(i * 5 + 403) * 800).toFixed(1)}" r="${r}" fill="#fff" opacity="${r > 1 ? .9 : .6}"/>`; }).join("");
   el.innerHTML = `<svg class="story-sky" viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${sky}</svg>
-    <div class="in"><button class="skip" type="button" data-st="skip">건너뛰기</button><div class="stage"></div>
+    <div class="in"><button class="skip" type="button" data-st="skip">${tr("건너뛰기")}</button><div class="stage"></div>
     <div class="foot"><div class="dots">${STORY.map(() => "<i></i>").join("")}</div><button class="nx" type="button" data-st="next"></button></div></div>`;
   document.body.appendChild(el);
   const show = n => {
@@ -3658,7 +3687,7 @@ function openStory(){
     el.querySelector(".stage").innerHTML = `<svg class="scene" viewBox="0 0 340 250" aria-hidden="true">${STORY[n].svg}</svg>
       <div class="txt"><h2>${STORY[n].h}</h2><p>${STORY[n].p}</p></div>`;
     el.querySelectorAll(".dots i").forEach((d, k) => d.classList.toggle("on", k === n));
-    el.querySelector(".nx").textContent = n < STORY.length - 1 ? "다음" : books.length ? "Book612로 가기" : "첫 책 심기";
+    el.querySelector(".nx").textContent = n < STORY.length - 1 ? tr("다음") : books.length ? tr("Book612로 가기") : tr("첫 책 심기");
     el.querySelector(".skip").hidden = n === STORY.length - 1;
   };
   const close = () => {
@@ -3685,7 +3714,7 @@ function openStory(){
 // ───────────────────────── 시작 ─────────────────────────
 (async () => {
   try { books = (await dbAll()).map(normalizeBook).filter(Boolean); }
-  catch(e){ console.error(e); toast("기록을 불러오지 못했어요"); }
+  catch(e){ console.error(e); toast(tr("기록을 불러오지 못했어요")); }
   try { pictures = (await picAll()).filter(p => p && p.id && p.blob); } catch(e){ console.error(e); }
   try { for(const v of await voiceStoreAll()) if(v && v.id && v.blob) voices.set(v.id, v); } catch(e){ console.error(e); }
   // 브라우저가 저장 공간을 마음대로 비우지 않게 요청

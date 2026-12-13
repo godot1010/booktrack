@@ -1,0 +1,2 @@
+{ "name": "book612-tools", "private": true, "type": "module",
+  "dependencies": { "@babel/parser": "7.26.3", "@babel/traverse": "7.26.4" } }

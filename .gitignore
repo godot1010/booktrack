@@ -10,3 +10,6 @@ screens/
 store-assets/youtube/쇼츠/
 store-assets/youtube/만들기/_run_*.js
 store-assets/youtube/만들기/*.wav
+
+# 번역 도구 설치물
+tools/node_modules/

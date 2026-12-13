@@ -1,0 +1,19 @@
+// 번역표 점검: index.html의 tr("…") 원문이 번역표(public/i18n/en.js)에 다 있는지, 안 쓰는 열쇠, {자리} 맞는지.
+//   node tools/i18n-check.mjs            → 요약
+//   node tools/i18n-check.mjs --missing  → 빠진 원문을 JSON으로(번역표에 붙여 넣기용)
+import fs from "node:fs";
+import vm from "node:vm";
+const html = fs.readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+const keys = new Set();
+for(const m of html.matchAll(/\btr\("((?:[^"\\]|\\.)*)"/g)) keys.add(JSON.parse('"' + m[1] + '"'));
+const box = { window: {} };
+vm.runInNewContext(fs.readFileSync(new URL("../public/i18n/en.js", import.meta.url), "utf8"), box);
+const en = box.window.BT_I18N_EN || {};
+const dynamic = new Set(Object.keys(box.window.BT_I18N_EN_DYNAMIC || {}));
+const missing = [...keys].filter(k => !(k in en));
+const unused = Object.keys(en).filter(k => !keys.has(k) && !dynamic.has(k));
+const holes = Object.entries(en).filter(([k, v]) => (k.match(/\{\w+\}/g) || []).sort().join() !== (v.match(/\{\w+\}/g) || []).sort().join()).map(([k]) => k);
+if(process.argv.includes("--missing")){ console.log(JSON.stringify(missing, null, 1)); process.exit(0); }
+console.log(`원문 ${keys.size}개 · 번역 ${Object.keys(en).length}개 · 빠짐 ${missing.length} · 안 씀 ${unused.length} · {자리} 안 맞음 ${holes.length}`);
+if(unused.length) console.log("안 씀:", unused.slice(0, 20));
+if(holes.length) console.log("{자리}:", holes);
