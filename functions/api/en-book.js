@@ -16,7 +16,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
   if (!isbn && q.length < 2) return json({ error: "short_query" }, 400);
   if (isbn && !/^(\d{13}|\d{9}[\dX])$/.test(isbn)) return json({ error: "bad_isbn" }, 400);
 
-  const cacheKey = new Request(`https://booktrack-cache/en-book/${isbn ? "isbn/" + isbn : "q/" + encodeURIComponent(q.toLowerCase())}?v=1`);
+  const cacheKey = new Request(`https://booktrack-cache/en-book/${isbn ? "isbn/" + isbn : "q/" + encodeURIComponent(q.toLowerCase())}?v=2`);
   const cache = caches.default;
   const hit = await cache.match(cacheKey);
   if (hit) return hit;
@@ -74,6 +74,7 @@ async function olIsbn(isbn) {
   if (!r.ok) throw new Error("ol " + r.status);
   const d = Object.values(await r.json())[0];
   if (!d) return [];
+  const summary = await olSummary(isbn).catch(() => "");
   return [{
     title: clean([d.title, d.subtitle].filter(Boolean).join(": ")),
     author: (d.authors || []).map(a => clean(a.name)).filter(Boolean).join(", "),
@@ -81,9 +82,24 @@ async function olIsbn(isbn) {
     year: (String(d.publish_date || "").match(/\d{4}/) || [""])[0],
     isbn: isbn.length === 13 ? isbn : "",
     cover: d.cover?.medium || d.cover?.large || "",
-    summary: "",
+    summary,
     genre: genreFrom((d.subjects || []).map(s => s.name), ""),
   }];
+}
+
+// Open Library 책 소개: ISBN → 판(edition) → 작품(work)의 description
+async function olSummary(isbn) {
+  const e = await get(`https://openlibrary.org/isbn/${isbn}.json`);
+  if (!e.ok) return "";
+  const ed = await e.json();
+  let desc = ed.description;
+  if (!desc && ed.works?.[0]?.key) {
+    const w = await get(`https://openlibrary.org${ed.works[0].key}.json`);
+    if (w.ok) desc = (await w.json()).description;
+  }
+  const text = typeof desc === "string" ? desc : desc?.value || "";
+  // 끝에 붙는 출처 표시('([source][1])', '----------' 아래 목록)를 뗀다
+  return shorten(clean(text.split(/\n-{3,}|\(\[source\]/)[0].replace(/\[([^\]]+)\]\[\d+\]/g, "$1")), 900);
 }
 
 async function olSearch(q) {
