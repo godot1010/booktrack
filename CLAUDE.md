@@ -474,4 +474,8 @@ booktrack-mockup.html      # 2단계 화면 시안 (배포 안 함)
   한 앱 + `tr("한국어 원문", {n})`(한국어면 그대로) + 번역표 `public/i18n/en.js`(영어일 때만 받음, 고치면 index.html의 `en.js?v=` 올림). 저장 데이터(책 종류 등)는 한국어 그대로, 그릴 때만 번역.
   도구: `tools/i18n-wrap.mjs`(한국어 글자 자동 감싸기, Babel), `tools/i18n-check.mjs`(빠진 번역·{자리} 점검). 한국어 화면이 바뀌지 않았는지 옛 파일과 18개 화면·창 6개를 비교해 확인.
   영어판은 한국 베스트셀러 칸을 숨김, 어린왕자 이름은 우리 말로 지음(Rose Garden, Tamed lines, Pilot, King's order…), 원작 문장은 안 씀.
-  남은 것: 영어 책 검색(Google Books/Open Library)·영어 위키백과 작가 소개, 글자 인식·받아쓰기·읽어 주기 영어, 공유 화면(s.html)·개인정보처리방침·manifest 영어, 폰 언어 자동·🌐 단추(형 확인 뒤), 영어 스토어 등록정보.
+  **영어 책 찾기**(같은 날): 서버 `functions/api/en-book.js`(`/api/en-book?isbn=` 한 권 / `?q=` 15권, 대답 모양은 카카오판과 같음). Google Books → 안 되면 Open Library.
+  Google Books는 키 없이 쓰는 공용 한도가 늘 차 있어(429) **지금은 Open Library로만 찾아짐** — 형이 `GOOGLE_BOOKS_KEY`를 Cloudflare에 넣으면 Google을 씀.
+  Open Library: 목록은 영어권 판 ISBN(978-0·978-1) 먼저, 출판사는 비우고 ISBN으로 찾을 때 채움, 책 소개는 판→작품 description. 분류는 한국어 종류 값으로 바꿔 저장.
+  작가 소개 `/api/author?lang=en`(영어 위키백과, 작가 낱말 영어로). 표지 허용: books.google.com·covers.openlibrary.org(·archive.org). 서비스 워커 v18.
+  남은 것: 글자 인식·받아쓰기·읽어 주기 영어, 공유 화면(s.html)·개인정보처리방침·manifest 영어, 폰 언어 자동·🌐 단추(형 확인 뒤), 영어 스토어 등록정보.
