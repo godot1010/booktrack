@@ -470,3 +470,8 @@ booktrack-mockup.html      # 2단계 화면 시안 (배포 안 함)
 
 ## 배포 규칙
 미리보기 주소에 먼저 올린다 → 형이 폰으로 확인하고 "오케이"라고 하면 → 실제 사이트에 올린다.
+- **2026-12-14 영어판 시작**(형 "추천대로 영어부터", BARAM 방식). `i18n` 가지 → https://i18n.booktrack.pages.dev/?lang=en (아직 `?lang=en`일 때만 영어).
+  한 앱 + `tr("한국어 원문", {n})`(한국어면 그대로) + 번역표 `public/i18n/en.js`(영어일 때만 받음, 고치면 index.html의 `en.js?v=` 올림). 저장 데이터(책 종류 등)는 한국어 그대로, 그릴 때만 번역.
+  도구: `tools/i18n-wrap.mjs`(한국어 글자 자동 감싸기, Babel), `tools/i18n-check.mjs`(빠진 번역·{자리} 점검). 한국어 화면이 바뀌지 않았는지 옛 파일과 18개 화면·창 6개를 비교해 확인.
+  영어판은 한국 베스트셀러 칸을 숨김, 어린왕자 이름은 우리 말로 지음(Rose Garden, Tamed lines, Pilot, King's order…), 원작 문장은 안 씀.
+  남은 것: 영어 책 검색(Google Books/Open Library)·영어 위키백과 작가 소개, 글자 인식·받아쓰기·읽어 주기 영어, 공유 화면(s.html)·개인정보처리방침·manifest 영어, 폰 언어 자동·🌐 단추(형 확인 뒤), 영어 스토어 등록정보.
