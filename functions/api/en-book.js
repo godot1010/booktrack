@@ -16,7 +16,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
   if (!isbn && q.length < 2) return json({ error: "short_query" }, 400);
   if (isbn && !/^(\d{13}|\d{9}[\dX])$/.test(isbn)) return json({ error: "bad_isbn" }, 400);
 
-  const cacheKey = new Request(`https://booktrack-cache/en-book/${isbn ? "isbn/" + isbn : "q/" + encodeURIComponent(q.toLowerCase())}?v=2`);
+  const cacheKey = new Request(`https://booktrack-cache/en-book/${isbn ? "isbn/" + isbn : "q/" + encodeURIComponent(q.toLowerCase())}?v=3`);
   const cache = caches.default;
   const hit = await cache.match(cacheKey);
   if (hit) return hit;
@@ -103,7 +103,7 @@ async function olSummary(isbn) {
 }
 
 async function olSearch(q) {
-  const p = new URLSearchParams({ q, limit: "15", fields: "title,subtitle,author_name,publisher,first_publish_year,isbn,cover_i" });
+  const p = new URLSearchParams({ q, lang: "en", limit: "15", fields: "title,subtitle,author_name,publisher,first_publish_year,isbn,cover_i" });
   const r = await get(`https://openlibrary.org/search.json?${p}`);
   if (!r.ok) throw new Error("ol " + r.status);
   return ((await r.json()).docs || []).filter(d => d.title).map(d => ({
@@ -111,7 +111,8 @@ async function olSearch(q) {
     author: (d.author_name || []).slice(0, 3).map(clean).join(", "),
     publisher: clean((d.publisher || [])[0]),
     year: String(d.first_publish_year || ""),
-    isbn: (d.isbn || []).find(x => /^97[89]\d{10}$/.test(x)) || "",
+    // 한 작품에 여러 나라 판의 ISBN이 섞여 오므로 영어권 판(978-0, 978-1)을 먼저 고른다
+    isbn: (d.isbn || []).find(x => /^978[01]\d{9}$/.test(x)) || (d.isbn || []).find(x => /^97[89]\d{10}$/.test(x)) || "",
     cover: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg` : "",
     summary: "",
     genre: "",
