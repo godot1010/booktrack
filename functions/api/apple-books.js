@@ -12,6 +12,8 @@ export async function onRequestGet({ request, waitUntil }) {
   let cc = (url.searchParams.get("cc") || "us").toLowerCase();
   if (!/^[a-z]{2}$/.test(cc)) cc = "us";
   const cacheKey = new Request(`https://booktrack-cache/apple-books/${cc}/${chart}?v=1`);
+  // 마지막으로 잘 받은 순위(7일 보관): 애플 서버가 가끔 실패해서, 그때는 이것을 대신 보여 준다
+  const lastKey = new Request(`https://booktrack-cache/apple-books-last/${cc}/${chart}?v=1`);
   const cache = caches.default;
   const check = url.searchParams.get("check");
   const hit = check ? null : await cache.match(cacheKey);
@@ -20,6 +22,10 @@ export async function onRequestGet({ request, waitUntil }) {
   // 그 나라 애플 북스가 없으면(오류) 미국 순위로. 미국 순위로 대신한 결과는 1시간만 저장(잠깐 오류였을 수 있어서)
   const errs = [];
   let feed = await getFeed(cc, chart, errs), usedCc = cc;
+  if (!feed) {
+    const last = await cache.match(lastKey);
+    if (last) { const d = await last.json(); return json({ ...d, stale: true, detail: check ? errs : undefined }, 200, { "cache-control": "public, max-age=600" }); }
+  }
   if (!feed && cc !== "us") { feed = await getFeed("us", chart, errs); usedCc = "us"; }
   if (!feed) return json({ error: "apple_fail", detail: errs }, 502);
 
@@ -36,9 +42,10 @@ export async function onRequestGet({ request, waitUntil }) {
   if (items.length < 5) return json({ error: "too_few", n: items.length }, 502);
 
   const hours = usedCc === cc ? CACHE_HOURS : 1;
-  const res = json({ chart, cc: usedCc, kind: "apple", date: feed.updated || "", items }, 200,
-    { "cache-control": `public, max-age=${hours * 3600}` });
+  const body = { chart, cc: usedCc, kind: "apple", date: feed.updated || "", items };
+  const res = json(check ? { ...body, detail: errs } : body, 200, { "cache-control": `public, max-age=${hours * 3600}` });
   waitUntil(cache.put(cacheKey, res.clone()));
+  if (usedCc === cc) waitUntil(cache.put(lastKey, json(body, 200, { "cache-control": `public, max-age=${7 * 24 * 3600}` })));
   return res;
 }
 
