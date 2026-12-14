@@ -16,7 +16,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
   if (!isbn && q.length < 2) return json({ error: "short_query" }, 400);
   if (isbn && !/^(\d{13}|\d{9}[\dX])$/.test(isbn)) return json({ error: "bad_isbn" }, 400);
 
-  const cacheKey = new Request(`https://booktrack-cache/en-book/${isbn ? "isbn/" + isbn : "q/" + encodeURIComponent(q.toLowerCase())}?v=5`);
+  const cacheKey = new Request(`https://booktrack-cache/en-book/${isbn ? "isbn/" + isbn : "q/" + encodeURIComponent(q.toLowerCase())}?v=6`);
   const cache = caches.default;
   const hit = await cache.match(cacheKey);
   if (hit) return hit;
@@ -27,6 +27,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
   try {
     const gq = isbn ? `isbn:${isbn}` : q;
     const p = new URLSearchParams({ q: gq, maxResults: isbn ? "3" : "15", printType: "books" });
+    if (!isbn) p.set("langRestrict", "en");   // 검색 목록은 영어 책만(타밀어판 같은 다른 언어 판이 섞이지 않게)
     if (key) p.set("key", key);
     const r = await get(`https://www.googleapis.com/books/v1/volumes?${p}`);
     if (r.ok) items = ((await r.json()).items || []).map(fromGoogle).filter(b => b.title);
@@ -40,6 +41,14 @@ export async function onRequestGet({ request, env, waitUntil }) {
   if (!items) return json({ error: "upstream", detail: failed.join(", ") }, 502);
 
   let res;
+  if (isbn && items[0]) {
+    // 구글에 책 소개·출판사가 없으면 Open Library에서 채운다
+    const b = items[0];
+    if (!b.summary || !b.publisher) {
+      const ol = await olIsbn(isbn).catch(() => []);
+      if (ol[0]) { b.summary = b.summary || ol[0].summary; b.publisher = b.publisher || ol[0].publisher; b.genre = b.genre || ol[0].genre; }
+    }
+  }
   if (isbn) {
     const b = items[0];
     if (!b) res = json({ error: "not_found" }, 404, { "cache-control": "public, max-age=86400" });
