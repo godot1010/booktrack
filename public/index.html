@@ -773,7 +773,7 @@ function tr(ko, vars){
     else I18N_MISSING.add(ko);
   }
   if(vars) s = s.replace(/\{(\w+)\}/g, (m, k) => Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m);
-  if(LANG === "en") s = s.replace(/(^|[^\d.,])1 (book|line|day|star|picture|voice clip|seed|yr|mo)s?\b/g, "$11 $2").replace(/(^|[^\d.,])1 days ago/g, "$11 day ago");
+  if(LANG === "en") s = s.replace(/(^|[^\d.,])1((?:<\/span>)?) ((?:new |tamed )?)(book|line|day|star|picture|voice clip|seed|yr|mo)s?\b/g, "$11$2 $3$4").replace(/(^|[^\d.,])1 days ago/g, "$11 day ago");
   return s;
 }
 if(LANG !== "ko"){ try { document.documentElement.lang = LANG; } catch {} }
@@ -1061,6 +1061,7 @@ function render(animate){
   else if(r.name === "quotes") v.innerHTML = quotesView();
   else if(r.name === "pictures") v.innerHTML = picturesView();
   else if(r.name === "draw"){ drawBook = r.arg; v.innerHTML = drawView(); mountDraw(); }
+  else if(r.name === "popular" && LANG !== "ko") return goReplace("#/home");   // 베스트셀러는 한국어판에만
   else if(r.name === "popular"){ if(r.arg === "month" || r.arg === "week") popularPeriod = r.arg; v.innerHTML = popularView(); loadPopular(popularPeriod); }
   else if(r.name === "me" || r.name === "settings") v.innerHTML = meView();
   else if(r.name === "search"){
@@ -1120,7 +1121,7 @@ function homeView(){
     ${reading.length ? `<div class="hscroll">${reading.map(b => `<div class="now">
         <button class="open" type="button" data-open="${esc(b.id)}" style="flex:none">${cover(b, "md")}</button>
         <div class="info"><button class="open" type="button" data-open="${esc(b.id)}"><h3>${esc(b.title)}</h3>
-          <span class="meta">${esc(b.author)}${b.startedAt ? ` · ${tr("{d}부터", {d: fmtMonthDay(b.startedAt)})}` : ""}${b.quotes.length ? ` ${tr("· 문장")} ${b.quotes.length}` : ""}</span></button>
+          <span class="meta">${esc(b.author)}${b.startedAt ? ` · ${tr("{d}부터", {d: fmtMonthDay(b.startedAt)})}` : ""}${b.quotes.length ? (LANG === "ko" ? ` ${tr("· 문장")} ${b.quotes.length}` : ` · ${tr("{n}개", {n: b.quotes.length})}`) : ""}</span></button>
           <div class="actions"><button class="btn sm" type="button" data-quickquote="${esc(b.id)}">${titleIcon("nav-quotes", 18)}${tr("문장 길들이기")}</button></div></div>
       </div>`).join("")}</div>`
       : `<div class="empty-card">${tr("지금 읽고 있는 책을 등록해 두면")}<br>${tr("여기서 바로 문장을 길들일 수 있어요.")}
@@ -2222,7 +2223,8 @@ function isbnCells(digits){
 }
 
 // 바코드·숫자를 읽으면 결과 맨 위에 "무엇을 읽었는지"를 크게 보여 준다 (2026-12-08, 형: "읽었어요"만으로는 부족)
-function fmtIsbn(d){ let i = 0; return ISBN_GROUPS.map(n => d.slice(i, i += n)).join("-"); }
+// 한국 책(978-89·979-11)만 3-2-3-4-1로 끊는다. 다른 나라 책은 끊는 자리가 출판사마다 달라 978- 뒤를 붙여 쓴다.
+function fmtIsbn(d){ if(!KO_ISBN(d)) return d.length === 13 ? `${d.slice(0, 3)}-${d.slice(3)}` : d; let i = 0; return ISBN_GROUPS.map(n => d.slice(i, i += n)).join("-"); }
 function readBanner(s){
   if(!s.isbn || !s.via) return "";
   const head = {barcode: tr("바코드를 읽었어요"), digits: tr("바코드 숫자를 읽었어요"), typed: tr("넣은 번호를 확인했어요")}[s.via] || tr("읽었어요");
