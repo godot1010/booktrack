@@ -16,7 +16,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
   if (!isbn && q.length < 2) return json({ error: "short_query" }, 400);
   if (isbn && !/^(\d{13}|\d{9}[\dX])$/.test(isbn)) return json({ error: "bad_isbn" }, 400);
 
-  const cacheKey = new Request(`https://booktrack-cache/en-book/${isbn ? "isbn/" + isbn : "q/" + encodeURIComponent(q.toLowerCase())}?v=8`);
+  const cacheKey = new Request(`https://booktrack-cache/en-book/${isbn ? "isbn/" + isbn : "q/" + encodeURIComponent(q.toLowerCase())}?v=9`);
   const cache = caches.default;
   const hit = await cache.match(cacheKey);
   if (hit) return hit;
@@ -32,7 +32,9 @@ export async function onRequestGet({ request, env, waitUntil }) {
     const r = await get(`https://www.googleapis.com/books/v1/volumes?${p}`);
     if (r.ok) items = ((await r.json()).items || []).map(fromGoogle).filter(b => b.title)
       // 구글이 영어로 잘못 표시한 한국어·일본어·중국어 책은 뺀다(예: 'The Hobbit' 검색에 『반지의 제왕』 한국어판)
-      .filter(b => isbn || /[가-힣]/.test(q) || !/[가-힣ぁ-んァ-ン一-龥]/.test(b.title));
+      .filter(b => isbn || /[가-힣]/.test(q) || !/[가-힣ぁ-んァ-ン一-龥]/.test(b.title))
+      // 출판 전 자리만 잡아 둔 가짜 항목('Untitled KN', 'To Be Confirmed') 빼기
+      .filter(b => isbn || !/^(untitled|tbc|to be confirmed)\b/i.test(b.title) && !/^(to be confirmed|tbc)\b/i.test(b.author));
     else failed.push(`google ${r.status}`);
   } catch (e) { failed.push(`google ${e.name}`); }
   // 2) 못 찾았거나 막혔으면 Open Library
