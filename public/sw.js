@@ -36,7 +36,7 @@ self.addEventListener("fetch", e => {
 
   e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(res => {
     // 표지 사진(카카오, 국립중앙도서관, 순위의 알라딘 이미지)은 다른 사이트 그림이라 내용을 볼 수 없는(opaque) 응답도 저장한다
-    const isCover = url.hostname.endsWith("kakaocdn.net") || url.hostname.endsWith("nl.go.kr") || url.hostname === "image.aladin.co.kr" || url.hostname === "image.yes24.com" || url.hostname === "books.google.com" || url.hostname === "covers.openlibrary.org" || (url.hostname === "storage.googleapis.com" && url.pathname.startsWith("/du-prd/books/"));
+    const isCover = url.hostname.endsWith("kakaocdn.net") || url.hostname.endsWith("nl.go.kr") || url.hostname === "image.aladin.co.kr" || url.hostname === "image.yes24.com" || url.hostname === "books.google.com" || url.hostname === "covers.openlibrary.org" || url.hostname.endsWith(".mzstatic.com");
     if ((res.ok || (isCover && res.type === "opaque")) && (url.origin === location.origin || isCover || url.hostname.endsWith("gstatic.com") || url.hostname.endsWith("googleapis.com"))) {
       const copy = res.clone();
       caches.open(CACHE).then(c => c.put(req, copy));

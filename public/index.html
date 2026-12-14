@@ -3223,9 +3223,10 @@ let popularPeriod = "week";
 const popular = {week: null, month: null};       // {start, end, items}
 const popularState = {week: "idle", month: "idle"}; // idle | loading | ok | error
 const POP_TTL = 6 * 3600e3;
-// 영어판은 뉴욕타임스 베스트셀러(/api/nyt): 'week' 칸 = 소설, 'month' 칸 = 비소설. 폰 저장 이름도 따로.
-const POP_KEY = period => LANG === "ko" ? "bt_popular2_" + period : "bt_nyt_" + period;
-const NYT_NOTE = `<a href="https://www.nytimes.com/books/best-sellers/" target="_blank" rel="noopener">Data provided by The New York Times</a>`;
+// 영어판은 애플 북스 나라별 순위(/api/apple-books): 'week' 칸 = 유료 인기, 'month' 칸 = 무료 인기. 폰 저장 이름도 따로.
+// 나라는 폰 언어의 지역(en-GB → gb, en-AU → au), 지역이 없으면 미국.
+const POP_CC = (((navigator.languages || [])[0] || navigator.language || "").split("-")[1] || "us").toLowerCase();
+const POP_KEY = period => LANG === "ko" ? "bt_popular2_" + period : `bt_apple_${POP_CC}_${period}`;
 
 function loadPopular(period){
   if(popularState[period] === "loading" || popularState[period] === "ok") return showPopular();
@@ -3236,7 +3237,7 @@ function loadPopular(period){
     }
   } catch {}
   popularState[period] = "loading"; showPopular();
-  fetch(LANG === "ko" ? `/api/popular?period=${period}` : `/api/nyt?list=${period === "month" ? "nonfiction" : "fiction"}`).then(r => r.ok ? r.json() : Promise.reject(r.status)).then(d => {
+  fetch(LANG === "ko" ? `/api/popular?period=${period}` : `/api/apple-books?chart=${period === "month" ? "free" : "paid"}&cc=${POP_CC}`).then(r => r.ok ? r.json() : Promise.reject(r.status)).then(d => {
     if(!d.items?.length) throw 0;
     popular[period] = d; popularState[period] = "ok";
     try { localStorage.setItem(POP_KEY(period), JSON.stringify({at: Date.now(), data: d})); } catch {}
@@ -3256,8 +3257,8 @@ function showPopular(){
 }
 
 const popSeg = () => `<div class="mini-seg" role="group" aria-label="${tr("기간")}">
-  <button type="button" data-pop="week" aria-pressed="${popularPeriod === "week"}">${LANG === "ko" ? tr("주간") : "Fiction"}</button>
-  <button type="button" data-pop="month" aria-pressed="${popularPeriod === "month"}">${LANG === "ko" ? tr("월간") : "Nonfiction"}</button></div>`;
+  <button type="button" data-pop="week" aria-pressed="${popularPeriod === "week"}">${LANG === "ko" ? tr("주간") : "Top paid"}</button>
+  <button type="button" data-pop="month" aria-pressed="${popularPeriod === "month"}">${LANG === "ko" ? tr("월간") : "Top free"}</button></div>`;
 
 function popularSection(){
   return `<section class="section" id="popular-sec"${popularState[popularPeriod] === "error" ? " hidden" : ""}>
@@ -3278,12 +3279,12 @@ function popularBox(n){
       <span class="t"><h3>${esc(it.title)}</h3><span class="by">${esc([it.author, it.publisher].filter(Boolean).join(" · "))}</span></span>
       ${mineIsbn.has(it.isbn) || mineTitle.has(titleKey(it.title)) ? `<span class="mine">${tr("정원에 있음")}</span>` : ""}</button>`).join("")}</div>
     ${n < d.items.length ? `<button class="btn ghost more-btn" type="button" data-go="#/popular/${popularPeriod}">${tr("더 보기 ({n}위까지)", {n: d.items.length})}</button>` : ""}
-    <p class="src-note">${d.kind === "nyt" ? `${d.list === "nonfiction" ? "Nonfiction" : "Fiction"} (print & e-book)${d.date ? " · " + fmtMonthDay(d.date + "T12:00:00") : ""} · ${NYT_NOTE}` : d.kind === "bestseller" ? `${popularPeriod === "month" ? tr("이번 달") : tr("이번 주")} ${tr("많이 팔린 책 · 예스24 베스트셀러(국내도서)")}` : `${tr("전국 공공도서관에서 많이 빌린 책 ·")} ${short(d.start)}~${short(d.end)} ${tr("· 도서관 정보나루")}`}</p>`;
+    <p class="src-note">${d.kind === "apple" ? `${d.chart === "free" ? "Top free" : "Top paid"} books today · Apple Books (${String(d.cc).toUpperCase()})` : d.kind === "bestseller" ? `${popularPeriod === "month" ? tr("이번 달") : tr("이번 주")} ${tr("많이 팔린 책 · 예스24 베스트셀러(국내도서)")}` : `${tr("전국 공공도서관에서 많이 빌린 책 ·")} ${short(d.start)}~${short(d.end)} ${tr("· 도서관 정보나루")}`}</p>`;
 }
 
 function popularView(){
   return `<div class="topbar"><button class="back" type="button" data-back aria-label="${tr("뒤로")}">${ICON_BACK}</button><h1>${tr("다른 별에서는")}</h1>${popSeg()}</div>
-  <p class="page-sub" style="margin:0 0 10px">${PIC_TRAIN}${LANG === "ko" ? tr("요즘 서점에서 많이 팔리는 책") : "This week's New York Times bestsellers"}</p>
+  <p class="page-sub" style="margin:0 0 10px">${PIC_TRAIN}${LANG === "ko" ? tr("요즘 서점에서 많이 팔리는 책") : "What's popular on Apple Books today"}</p>
   <div id="popular-page" style="margin-top:6px">${popularBox(20)}</div>`;
 }
 

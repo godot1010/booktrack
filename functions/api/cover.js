@@ -2,16 +2,14 @@
 // 표지 사진 서버(카카오 등)는 다른 사이트가 사진을 그림(canvas)에 넣어 내보내는 것을 막는다(CORS 없음).
 // '사진으로 보내기' 카드에 표지를 넣으려고, 우리 서버가 표지를 받아 같은 주소에서 돌려준다.
 // 아무 주소나 받아 주면 남이 통로로 쓸 수 있어서, 앱이 쓰는 표지 서버만 허락하고 사진만 돌려준다.
-// 영어판: Google Books(books.google.com) · Open Library(covers.openlibrary.org → archive.org로 넘겨줌)
-const OK_HOST = /(^|\.)(kakaocdn\.net|daumcdn\.net|nl\.go\.kr|archive\.org)$|^image\.(aladin\.co\.kr|yes24\.com)$|^books\.google\.com$|^books\.googleusercontent\.com$|^covers\.openlibrary\.org$/;
+// 영어판: Google Books(books.google.com) · Open Library(covers.openlibrary.org → archive.org로 넘겨줌) · 애플 북스 순위(mzstatic.com)
+const OK_HOST = /(^|\.)(kakaocdn\.net|daumcdn\.net|nl\.go\.kr|archive\.org)$|^image\.(aladin\.co\.kr|yes24\.com)$|^books\.google\.com$|^books\.googleusercontent\.com$|^covers\.openlibrary\.org$|^[a-z0-9-]+\.mzstatic\.com$/;
 const MAX_BYTES = 2_000_000;
 
 export async function onRequestGet({ request, waitUntil }) {
   let target;
   try { target = new URL(new URL(request.url).searchParams.get("u") || ""); } catch { return new Response("bad url", { status: 400 }); }
-  // 뉴욕타임스 순위 표지는 storage.googleapis.com 중 뉴욕타임스 폴더만
-  const nytCover = target.hostname === "storage.googleapis.com" && target.pathname.startsWith("/du-prd/books/");
-  if (!/^https?:$/.test(target.protocol) || !(OK_HOST.test(target.hostname) || nytCover)) return new Response("not allowed", { status: 403 });
+  if (!/^https?:$/.test(target.protocol) || !OK_HOST.test(target.hostname)) return new Response("not allowed", { status: 403 });
 
   const cacheKey = new Request("https://booktrack-cache/cover/" + encodeURIComponent(target.href));
   const cache = caches.default;

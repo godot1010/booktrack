@@ -1,0 +1,68 @@
+// Book612 영어판 베스트셀러: /api/apple-books?chart=paid|free&cc=us
+// 애플 공식 홍보용 순위(Apple Marketing Tools RSS, 키 없음)에서 애플 북스 나라별 '유료 인기'·'무료 인기' 20권을 가져온다.
+// (뉴욕타임스 API는 2026-12 새 가입을 닫아서 못 씀.) 나라(cc)는 폰 언어의 지역(en-GB → gb), 모르면 미국(us).
+// 6시간 저장해서 모든 사용자에게 나눠 준다. 대답 모양은 한국어판 /api/popular와 같다.
+
+const CACHE_HOURS = 6;
+const SIZE = 20;
+
+export async function onRequestGet({ request, waitUntil }) {
+  const url = new URL(request.url);
+  const chart = url.searchParams.get("chart") === "free" ? "free" : "paid";
+  let cc = (url.searchParams.get("cc") || "us").toLowerCase();
+  if (!/^[a-z]{2}$/.test(cc)) cc = "us";
+  const cacheKey = new Request(`https://booktrack-cache/apple-books/${cc}/${chart}?v=1`);
+  const cache = caches.default;
+  const hit = await cache.match(cacheKey);
+  if (hit) return hit;
+
+  // 그 나라 애플 북스가 없으면(오류) 미국 순위로
+  let feed = await getFeed(cc, chart), usedCc = cc;
+  if (!feed && cc !== "us") { feed = await getFeed("us", chart); usedCc = "us"; }
+  if (!feed) return json({ error: "apple_fail" }, 502);
+
+  const items = feed.results.slice(0, SIZE).map((b, i) => ({
+    rank: i + 1,
+    title: clean(b.name),
+    author: clean(b.artistName),
+    publisher: "",
+    isbn: isbnFrom(b.artworkUrl100),
+    cover: bigArt(b.artworkUrl100),
+    summary: "",
+    genre: isFiction(b.genres) ? "소설" : "",
+  })).filter(x => x.title);
+  if (items.length < 5) return json({ error: "too_few", n: items.length }, 502);
+
+  const res = json({ chart, cc: usedCc, kind: "apple", date: feed.updated || "", items }, 200,
+    { "cache-control": `public, max-age=${CACHE_HOURS * 3600}` });
+  waitUntil(cache.put(cacheKey, res.clone()));
+  return res;
+}
+
+async function getFeed(cc, chart) {
+  try {
+    const r = await fetch(`https://rss.marketingtools.apple.com/api/v2/${cc}/books/top-${chart}/${SIZE}/books.json`,
+      { signal: AbortSignal.timeout(8000) });
+    if (!r.ok) return null;
+    const d = await r.json();
+    return d?.feed?.results?.length ? d.feed : null;
+  } catch { return null; }
+}
+
+const clean = s => String(s || "").replace(/\s+/g, " ").trim();
+// 표지: 100px 작은 그림 → 400×600 그림 주소로
+const bigArt = u => /^https:\/\/[a-z0-9-]+\.mzstatic\.com\//.test(u || "") ? u.replace(/\/\d+x\d+bb\.(png|jpg)$/, "/400x600bb.jpg") : "";
+// 표지 파일 이름에 ISBN-13이 들어 있을 때가 많다(…/9780316600224.jpg/…). 검증 번호가 맞을 때만 쓴다.
+function isbnFrom(u) {
+  for (const m of String(u || "").matchAll(/97[89]\d{10}/g)) {
+    const d = m[0]; let s = 0;
+    for (let i = 0; i < 12; i++) s += +d[i] * (i % 2 ? 3 : 1);
+    if ((10 - s % 10) % 10 === +d[12]) return d;
+  }
+  return "";
+}
+const isFiction = genres => (genres || []).some(g => !/non-?fiction/i.test(g.name) &&
+  /fiction|romance|romantic|myster|thriller|sleuth|fantasy|sci-fi|horror|suspense|crime|historical|literary/i.test(g.name));
+
+const json = (obj, status = 200, headers = {}) => new Response(JSON.stringify(obj),
+  { status, headers: { "content-type": "application/json; charset=utf-8", ...headers } });
