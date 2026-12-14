@@ -475,7 +475,9 @@ booktrack-mockup.html      # 2단계 화면 시안 (배포 안 함)
   도구: `tools/i18n-wrap.mjs`(한국어 글자 자동 감싸기, Babel), `tools/i18n-check.mjs`(빠진 번역·{자리} 점검). 한국어 화면이 바뀌지 않았는지 옛 파일과 18개 화면·창 6개를 비교해 확인.
   영어판은 한국 베스트셀러 칸을 숨김, 어린왕자 이름은 우리 말로 지음(Rose Garden, Tamed lines, Pilot, King's order…), 원작 문장은 안 씀.
   **영어 책 찾기**(같은 날): 서버 `functions/api/en-book.js`(`/api/en-book?isbn=` 한 권 / `?q=` 15권, 대답 모양은 카카오판과 같음). Google Books → 안 되면 Open Library.
-  Google Books는 키 없이 쓰는 공용 한도가 늘 차 있어(429) **지금은 Open Library로만 찾아짐** — 형이 `GOOGLE_BOOKS_KEY`를 Cloudflare에 넣으면 Google을 씀.
+  Google Books는 키 없이 쓰는 공용 한도가 늘 차 있어(429) 처음엔 Open Library로만 찾아짐 → **2026-12-14 형이 키를 만들어 넣음**: 구글 클라우드 프로젝트 `book612`(godot.book612 계정),
+  Books API 켬, API 키 'Book612 서버 책 찾기'(Books API만 허용, 앱 제한 없음 — 서버에서 부르므로), Cloudflare `GOOGLE_BOOKS_KEY`(프로덕션·미리보기, 형이 직접 붙여 넣음). 하루 1,000번 무료.
+  구글 검색은 `langRestrict=en`, 바코드로 찾은 책의 빈 소개·출판사는 Open Library로 채움, 전부 소문자 제목은 첫 글자 대문자(`fixCase`). 저장본 v7.
   Open Library: 목록은 영어권 판 ISBN(978-0·978-1) 먼저, 출판사는 비우고 ISBN으로 찾을 때 채움, 책 소개는 판→작품 description. 분류는 한국어 종류 값으로 바꿔 저장.
   작가 소개 `/api/author?lang=en`(영어 위키백과, 작가 낱말 영어로). 표지 허용: books.google.com·covers.openlibrary.org(·archive.org). 서비스 워커 v18.
   **글자 인식·받아쓰기·읽어 주기 영어**(같은 날): tesseract 자료 `eng`(줄 끝 하이픈 낱말 붙임), 받아쓰기·읽어 주기 `SPEECH_LANG` en-US(목소리는 en으로 시작하는 폰 목소리),

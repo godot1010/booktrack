@@ -16,7 +16,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
   if (!isbn && q.length < 2) return json({ error: "short_query" }, 400);
   if (isbn && !/^(\d{13}|\d{9}[\dX])$/.test(isbn)) return json({ error: "bad_isbn" }, 400);
 
-  const cacheKey = new Request(`https://booktrack-cache/en-book/${isbn ? "isbn/" + isbn : "q/" + encodeURIComponent(q.toLowerCase())}?v=6`);
+  const cacheKey = new Request(`https://booktrack-cache/en-book/${isbn ? "isbn/" + isbn : "q/" + encodeURIComponent(q.toLowerCase())}?v=7`);
   const cache = caches.default;
   const hit = await cache.match(cacheKey);
   if (hit) return hit;
@@ -60,6 +60,11 @@ export async function onRequestGet({ request, env, waitUntil }) {
   return res;
 }
 
+// 구글 자료에 가끔 전부 소문자로 온 제목·이름이 있어서(harry potter and …) 낱말 첫 글자를 대문자로
+const SMALL = /^(a|an|and|the|of|in|on|to|for|at|by|or|with)$/;
+const fixCase = t => !t || t !== t.toLowerCase() || !/[a-z]/.test(t) ? t
+  : t.replace(/(^|[\s:(\-".])([a-z][a-z']*)/g, (m, p, w, i) => p + (i > 0 && p === " " && SMALL.test(w) ? w : w[0].toUpperCase() + w.slice(1)));
+
 function fromGoogle(it) {
   const v = it.volumeInfo || {};
   const ids = v.industryIdentifiers || [];
@@ -67,8 +72,8 @@ function fromGoogle(it) {
   const img = v.imageLinks || {};
   const cover = (img.thumbnail || img.smallThumbnail || "").replace(/^http:/, "https:").replace(/&edge=curl/, "");
   return {
-    title: clean([v.title, v.subtitle].filter(Boolean).join(": ")),
-    author: (v.authors || []).map(clean).filter(Boolean).join(", "),
+    title: fixCase(clean([v.title, v.subtitle].filter(Boolean).join(": "))),
+    author: (v.authors || []).map(x => fixCase(clean(x))).filter(Boolean).join(", "),
     publisher: clean(v.publisher),
     year: String(v.publishedDate || "").slice(0, 4),
     isbn: /^\d{13}$/.test(isbn) ? isbn : "",
