@@ -486,6 +486,7 @@ window.BT_I18N_EN = {
   "주소 복사": "Copy address",
   "주소를 복사했어요. 크롬 주소창에 붙여 넣어 주세요": "Address copied. Paste it into Chrome's address bar",
   "이 주소를 복사해 주세요": "Please copy this address",
+  "폰 언어에 맞춰 저절로 골라요": "Picked automatically from your phone's language",
 };
 
 // 그릴 때 tr(값)으로 바꾸는 열쇠: 저장된 책 종류, 화면 바깥 고정 HTML(아래 메뉴). 점검 도구가 '안 씀'으로 보지 않는다.

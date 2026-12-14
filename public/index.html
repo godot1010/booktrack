@@ -16,13 +16,18 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <script>
-// 화면 언어 정하기(2026-12-14 영어판 1단계, i18n 줄기에서만): 지금은 주소에 ?lang=en 이 있을 때만 영어.
-// 폰 언어 자동 전환·🌐 단추는 형 오케이 뒤 맨 마지막에 켠다. 한국어면 번역표를 받지 않는다.
+// 화면 언어 정하기: ① 주소의 ?lang=ko|en(시험용) ② 조종사 화면 🌐에서 고른 언어(bt_lang) ③ 폰 언어(한국어면 한국어, 그 밖은 영어).
+// 한국어면 번역표를 받지 않는다.
 (function(){
-  var L = "ko";
-  try { var q = new URLSearchParams(location.search).get("lang"); if(q === "en") L = q; } catch(e){}
+  var OK = {ko: 1, en: 1}, L = "";
+  try { var q = new URLSearchParams(location.search).get("lang"); if(OK[q]) L = q; } catch(e){}
+  if(!L) try { var saved = localStorage.getItem("bt_lang"); if(OK[saved]) L = saved; } catch(e){}
+  if(!L){
+    var langs = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || "ko"]);
+    L = /^ko/i.test(langs[0] || "ko") ? "ko" : "en";
+  }
   window.BT_LANG = L;
-  if(L !== "ko") document.write('<script src="/i18n/' + L + '.js?v=6"><\/script>');
+  if(L !== "ko") document.write('<script src="/i18n/' + L + '.js?v=7"><\/script>');
   // 영어판: 홈 화면에 추가할 때 쓰는 앱 설정(이름·설명)과 페이지 설명도 영어로
   if(L !== "ko"){
     var m = document.querySelector('link[rel="manifest"]'); if(m) m.href = "manifest-" + L + ".json";
@@ -289,6 +294,10 @@ a.row-card{color:inherit;text-decoration:none}
 .seg{display:flex;background:var(--soft);border-radius:14px;padding:4px}
 .seg button{flex:1;border:0;background:none;padding:10px 4px;font-size:14px;color:var(--text-3);border-radius:10px;font-weight:600}
 .seg button[aria-pressed="true"]{background:var(--card);color:var(--text);box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.lang-row{flex-wrap:wrap}
+.row-card.lang-row .t{min-width:150px}
+.lang-seg{flex:none;margin-left:auto}
+.lang-seg button{padding:7px 12px;font-size:13px;flex:none}
 .controls{display:flex;flex-direction:column;gap:10px}
 .recbtn{display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line-2);background:none;border-radius:14px;padding:11px;font-size:14px;color:var(--text-2);font-weight:600}
 .recbtn[aria-pressed="true"]{border-color:var(--coral);color:var(--coral-ink);background:var(--coral-soft)}
@@ -2841,6 +2850,8 @@ function meView(){
   </section>
   <section class="section"><div class="list">
     <button class="row-card" type="button" data-story>${titleIcon("nav-me", 28)}<span class="t"><h3>${tr("첫 만남 이야기 다시 보기")}</h3><span class="by">${tr("사막에 내린 조종사와 책 씨앗 이야기")}</span></span></button>
+    <div class="row-card lang-row">${ICON_GLOBE}<span class="t"><h3>${LANG === "ko" ? "언어 · Language" : "Language · 언어"}</h3><span class="by">${tr("폰 언어에 맞춰 저절로 골라요")}</span></span>
+      <span class="seg lang-seg" role="group" aria-label="Language"><button type="button" data-setlang="ko" aria-pressed="${LANG === "ko"}" lang="ko">한국어</button><button type="button" data-setlang="en" aria-pressed="${LANG === "en"}" lang="en">English</button></span></div>
     <a class="row-card" href="${HOWTO_URL}" target="_blank" rel="noopener">${HOWTO_ICON}<span class="t"><h3>${tr("사용법 영상 보기")}</h3><span class="by">${tr("1분짜리 8편 · 유튜브에서 천천히 따라 해요")}</span></span></a>
     <div class="panel backup"><strong>${tr("기록 지키기 · 백업")}</strong>
       <p>${tr("기록은 이 폰 안에만 있어요(서버로 보내지 않아요). 앱을 지우거나 폰을 바꾸기 전에 백업 파일을 만들어 카톡 나에게 보내기나 드라이브에 두세요.")}</p>
@@ -2854,6 +2865,15 @@ function meView(){
 // 책 카드 내용을 주소 '#' 뒤에 담아 /s 링크(s.html)로 보낸다.
 // '#' 뒤는 서버로 전송되지 않아서, 공유한 내용이 북트랙 서버에 남지 않는다. 받는 사람은 앱 없이 브라우저로 본다.
 let shareBook = null;
+// 언어 바꾸기: 고른 언어를 기억하고(bt_lang) 주소의 ?lang= 를 떼고 다시 연다
+const ICON_GLOBE = `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true" style="flex:none;color:var(--coral)"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.8 3.8 5.8 3.8 9s-1.2 6.2-3.8 9c-2.6-2.8-3.8-5.8-3.8-9s1.2-6.2 3.8-9z"/></svg>`;
+function setLang(l){
+  if(l === LANG) return;
+  try { localStorage.setItem("bt_lang", l); } catch {}
+  // 주소에 ?lang= 이 있으면 떼고 다시 열고, 없으면 그 자리에서 새로 고침(같은 주소로 replace하면 다시 안 열린다)
+  if(location.search) location.replace(location.pathname + location.hash); else location.reload();
+}
+
 function openShare(b){
   shareBook = b;
   const m = $("#modal");
@@ -3502,6 +3522,7 @@ document.addEventListener("click", e => {
   if(t.hasAttribute("data-dsave")) return openDrawSaveSheet();
   if(t.hasAttribute("data-goal")) return openGoalSheet();
   if(t.hasAttribute("data-story")) return openStory();
+  if(t.dataset.setlang) return setLang(t.dataset.setlang);
   if(t.hasAttribute("data-foxpick")) return openFoxPick();
   if(t.hasAttribute("data-listenall")) return openListen(orderedQuotes(), tr("길들인 문장"));
   if(t.hasAttribute("data-rose")) return openFoxPick();

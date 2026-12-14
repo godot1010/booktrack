@@ -3,7 +3,7 @@
   "short_name": "Book612",
   "description": "A Little Prince–inspired reading log. Plant books, tame the lines that stay with you, and take them out again any time.",
   "id": "/",
-  "start_url": "./?lang=en",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
