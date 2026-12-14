@@ -22,7 +22,7 @@
   var L = "ko";
   try { var q = new URLSearchParams(location.search).get("lang"); if(q === "en") L = q; } catch(e){}
   window.BT_LANG = L;
-  if(L !== "ko") document.write('<script src="/i18n/' + L + '.js?v=5"><\/script>');
+  if(L !== "ko") document.write('<script src="/i18n/' + L + '.js?v=6"><\/script>');
   // 영어판: 홈 화면에 추가할 때 쓰는 앱 설정(이름·설명)과 페이지 설명도 영어로
   if(L !== "ko"){
     var m = document.querySelector('link[rel="manifest"]'); if(m) m.href = "manifest-" + L + ".json";
@@ -2881,9 +2881,11 @@ function openShare(b){
   // 표지 사진은 우리 서버 통로(/api/cover)로 받아야 카드 그림에 넣을 수 있다. 못 받으면 그린 표지로.
   let coverImg = null;
   if(b.cover){ const im = new Image(); im.onload = () => coverImg = im; im.src = "/api/cover?u=" + encodeURIComponent(bigCover(b.cover)); }
+  const fontsP = Promise.all([document.fonts.load(`600 36px "Pretendard Variable"`, b.title), document.fonts.load("52px Jua", tr("어린 시절의 Book612"))]).catch(() => {});
   $("#share-img").onclick = async () => {
+    if(inAppNotice()) return;
     const c = document.createElement("canvas"); c.width = 1080; c.height = 1350;
-    try { await Promise.all([document.fonts.load(`600 36px "Pretendard Variable"`, b.title), document.fonts.load("52px Jua", tr("어린 시절의 Book612"))]); } catch {}
+    await Promise.race([fontsP, sleepMs(600)]);
     drawBookCard(c, shareData(), coverImg);
     sendCardImage(c, `Book612-${b.title.slice(0, 20).replace(/[\\/:*?"<>|]/g, "")}.png`, () => m.hidden = true);
   };
@@ -2895,10 +2897,18 @@ function openShare(b){
   $("#share-go").onclick = async () => {
     const d = shareData(), url = shareUrl(d);
     const text = `${tr("어린 시절의 {w}에게", {w: d.w || tr("친구")})}\n\n『${d.t}』${d.a ? " " + d.a : ""}${d.q ? `\n\n“${d.q}”` : ""}\n\n${tr("Book612에서 보낸 책 카드예요.")}`;
+    if(inAppNotice()) return;
     if(navigator.share){
-      try { await navigator.share({title: `『${d.t}』`, text, url}); m.hidden = true; }
-      catch(e){ if(e.name !== "AbortError") toast(tr("공유하지 못했어요. 링크 복사를 써 주세요")); }
-    } else $("#share-copy").click();
+      try { await navigator.share({title: `『${d.t}』`, text, url}); m.hidden = true; return; }
+      catch(e){
+        if(e.name === "AbortError") return;
+        console.warn("share link", e);
+        try { await navigator.clipboard.writeText(url); toast(tr("링크를 복사했어요. 카톡에 붙여 넣으면 돼요") + whyFail(e)); }
+        catch { toast(tr("공유하지 못했어요. 링크 복사를 써 주세요") + whyFail(e)); }
+        return;
+      }
+    }
+    $("#share-copy").click();
   };
 }
 
@@ -2929,6 +2939,7 @@ function openQuoteShare(b, q){
     .then(redraw).catch(() => {});
   $("#qs-close").onclick = () => m.hidden = true;
   $("#qs-text").onclick = async () => {
+    if(inAppNotice()) return;
     const o = qsOpts();
     const text = `${o.to ? `${tr("어린 시절의 {w}에게", {w: o.to})}\n\n` : ""}“${q.text}”\n\n『${b.title}』${b.author ? " " + b.author : ""}${o.pos ? " · " + o.pos : ""}${o.why ? `\n\n${tr("그때 나는 이렇게 생각했어요.")}\n${q.why}` : ""}\n\n${tr("Book612에 길들여 둔 문장이에요.")}`;
     if(navigator.share){
@@ -3108,18 +3119,43 @@ function drawBookCard(c, d, coverImg){
 }
 
 // 그린 카드를 사진으로 보낸다. 사진 보내기를 못 하는 폰·컴퓨터는 내려받는다.
+// 카톡·네이버·인스타 같은 앱 안 브라우저는 폰 공유 창(사진·링크 보내기)과 내려받기가 막혀 있는 일이 많다
+const IN_APP = /KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|Line\/|DaumApps|everytimeApp/i.test(navigator.userAgent);
+const IS_KAKAO = /KAKAOTALK/i.test(navigator.userAgent);
+// 앱 안 브라우저면 크롬(기본 브라우저)으로 열자고 안내한다. 안내했으면 true
+function inAppNotice(){
+  if(!IN_APP) return false;
+  const m = $("#modal");
+  m.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="${tr("다른 브라우저로 열기")}">
+    <h2>${tr("여기서는 보내기가 안 돼요")}</h2>
+    <p class="hint">${tr("카톡 같은 앱 안에서 연 화면은 사진·링크 보내기가 막혀 있어요. 크롬(기본 브라우저)으로 열면 보낼 수 있어요.")}</p>
+    <div class="two">${IS_KAKAO ? `<button class="btn" type="button" id="ext-open">${tr("크롬으로 열기")}</button>` : ""}<button class="btn ghost" type="button" id="ext-copy">${tr("주소 복사")}</button></div>
+    <div class="share-links"><button class="linkbtn muted" type="button" id="ext-close">${tr("닫기")}</button></div></div>`;
+  m.hidden = false;
+  $("#ext-close").onclick = () => m.hidden = true;
+  if($("#ext-open")) $("#ext-open").onclick = () => { location.href = "kakaotalk://web/openExternal?url=" + encodeURIComponent(location.href); };
+  $("#ext-copy").onclick = async () => {
+    try { await navigator.clipboard.writeText(location.href); toast(tr("주소를 복사했어요. 크롬 주소창에 붙여 넣어 주세요")); }
+    catch { prompt(tr("이 주소를 복사해 주세요"), location.href); }
+  };
+  return true;
+}
+// 공유가 막혔을 때 이유를 짧게 덧붙인다(형 폰에서 원인을 알기 위해)
+const whyFail = e => e && e.name ? ` (${e.name})` : "";
+
 function sendCardImage(c, name, done){
+  if(inAppNotice()) return;
   c.toBlob(async blob => {
     if(!blob) return toast(tr("카드를 만들지 못했어요"));
     const file = new File([blob], name, {type: "image/png"});
     if(navigator.canShare && navigator.canShare({files: [file]})){
       try { await navigator.share({files: [file]}); done && done(); return; }
-      catch(e){ if(e.name === "AbortError") return; }
+      catch(e){ if(e.name === "AbortError") return; console.warn("share files", e); var shareErr = e; }
     }
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    toast(tr("카드 그림을 저장했어요. 카톡에서 사진으로 보내 주세요"));
+    toast(tr("카드 그림을 저장했어요. 카톡에서 사진으로 보내 주세요") + whyFail(shareErr));
   }, "image/png");
 }
 

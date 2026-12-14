@@ -479,6 +479,13 @@ window.BT_I18N_EN = {
   "Book612로 가기": "Go to Book612",
   "첫 책 심기": "Plant your first book",
   "기록을 불러오지 못했어요": "Couldn't load your records",
+  "다른 브라우저로 열기": "Open in another browser",
+  "여기서는 보내기가 안 돼요": "Sending doesn't work here",
+  "카톡 같은 앱 안에서 연 화면은 사진·링크 보내기가 막혀 있어요. 크롬(기본 브라우저)으로 열면 보낼 수 있어요.": "Pages opened inside apps like KakaoTalk can't send images or links. Open it in Chrome (your main browser) to send.",
+  "크롬으로 열기": "Open in Chrome",
+  "주소 복사": "Copy address",
+  "주소를 복사했어요. 크롬 주소창에 붙여 넣어 주세요": "Address copied. Paste it into Chrome's address bar",
+  "이 주소를 복사해 주세요": "Please copy this address",
 };
 
 // 그릴 때 tr(값)으로 바꾸는 열쇠: 저장된 책 종류, 화면 바깥 고정 HTML(아래 메뉴). 점검 도구가 '안 씀'으로 보지 않는다.
