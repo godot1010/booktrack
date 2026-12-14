@@ -887,7 +887,11 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const newId = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 const nowIso = () => new Date().toISOString();
-const fmtDate = iso => { if(!iso) return ""; const d = new Date(iso); return `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,"0")}.${String(d.getDate()).padStart(2,"0")}`; };
+const fmtDate = iso => { if(!iso) return ""; const d = new Date(iso);
+  if(LANG !== "ko") return d.toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
+  return `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,"0")}.${String(d.getDate()).padStart(2,"0")}`; };
+// 책 제목 묶음: 한국어는 『제목』, 영어는 제목 그대로(겹낫표는 영어에서 낯설다)
+const bkT = t => LANG === "ko" ? `『${t}』` : t;
 const fmtMonthDay = iso => { const d = new Date(iso); return LANG === "ko" ? `${d.getMonth()+1}월 ${d.getDate()}일` : d.toLocaleDateString("en-US", {month: "short", day: "numeric"}); };
 const findBook = id => books.find(b => b.id === id);
 const allQuotes = () => books.flatMap(b => b.quotes.map(q => ({...q, b})));
@@ -1301,7 +1305,7 @@ function letterCard(){
     <span class="stamp" aria-hidden="true">${titleIcon("nav-shelf", 22)}</span>
     <span class="tag">${svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>', 17)}${tr("문장 편지")}<small>· ${tr("{ago}의 내가 보냈어요", {ago: ago(days)})}</small></span>
     <button class="lq" type="button" data-open="${esc(q.b.id)}">${esc(q.text)}</button>
-    <span class="lsrc">『${esc(q.b.title)}』${q.page ? ` · ${esc(fmtPos(q.page, q.b.format))}` : ""} · ${tr("{d}에 길들임", {d: fmtDate(q.createdAt)})}</span>
+    <span class="lsrc">${bkT(esc(q.b.title))}${q.page ? ` · ${esc(fmtPos(q.page, q.b.format))}` : ""} · ${tr("{d}에 길들임", {d: fmtDate(q.createdAt)})}</span>
     ${quoteExtra(q, true)}
     ${todayDone ? `<span class="lsrc">${tr("오늘 답장을 보냈어요. 내일 또 다른 편지가 와요.")}</span>`
       : `<button class="btn sm soft" type="button" data-letter="${esc(q.id)}">${tr("지금의 생각 덧붙이기")}</button>`}
@@ -1751,7 +1755,7 @@ function drawListen(){
   m.innerHTML = `<div class="sheet listen-sheet" role="dialog" aria-modal="true" aria-label="${tr("이어서 듣기")}">
     <div class="ls-top"><span>${tr("이어서 듣기")}${L.title ? " · " + esc(L.title) : ""}</span><span class="num">${L.i + 1} / ${L.list.length}</span></div>
     <p class="ls-q"><span class="ul">${esc(q.text)}</span></p>
-    <span class="ls-src">『${esc(q.b.title)}』 ${esc(q.b.author)}${q.page ? ` · ${esc(fmtPos(q.page, q.b.format))}` : ""}<br>
+    <span class="ls-src">${bkT(esc(q.b.title))}${LANG === "ko" ? " " : " · "}${esc(q.b.author)}${q.page ? ` · ${esc(fmtPos(q.page, q.b.format))}` : ""}<br>
       <span class="ls-who${v ? " me" : ""}">${v ? tr("내 목소리") : tr("읽어 주는 목소리")}</span></span>
     <div class="ls-ctl">
       <button type="button" id="ls-prev" aria-label="${tr("앞 문장")}"${L.i ? "" : " disabled"}>${svg('<path d="M6 5v14M19 5l-10 7 10 7z"/>', 20, 2)}</button>
@@ -2233,7 +2237,7 @@ function scanResultView(){
 function scanResultBody(){
   const s = scanState;
   if(s.status === "loading") return waiting("scan");
-  if(s.status === "dup") return `<div class="found"><p>『${esc(s.book.title)}』${josa(s.book.title, "은", "는")} ${tr("이미 정원에 있어요.")}</p>
+  if(s.status === "dup") return `<div class="found"><p>${LANG === "ko" ? `『${esc(s.book.title)}』${josa(s.book.title, "은", "는")} ${tr("이미 정원에 있어요.")}` : `${esc(s.book.title)} · ${tr("이미 정원에 있어요.")}`}</p>
     <div class="two"><button class="btn ghost" type="button" data-scanagain>${tr("다른 책 찍기")}</button><button class="btn" type="button" data-open="${esc(s.book.id)}">${tr("책 보러 가기")}</button></div></div>`;
   if(s.status === "error") return `<div class="found">${oops(esc(s.message))}
     <div class="two"><button class="btn ghost" type="button" data-scanagain>${tr("다시 찍기")}</button><button class="btn" type="button" data-manual-isbn>${tr("제목으로 찾기")}</button></div></div>`;
@@ -2775,7 +2779,7 @@ function openDrawSaveSheet(){
 function openPicture(id){
   const p = findPic(id); if(!p) return;
   const b = findBook(p.bookId), m = $("#modal");
-  const meta = [PIC_KIND[p.kind], b && `『${esc(b.title)}』`, p.page && esc(fmtPos(p.page, b?.format)), p.createdAt && fmtDate(p.createdAt)].filter(Boolean).join(" · ");
+  const meta = [PIC_KIND[p.kind], b && bkT(esc(b.title)), p.page && esc(fmtPos(p.page, b?.format)), p.createdAt && fmtDate(p.createdAt)].filter(Boolean).join(" · ");
   const ext = (p.blob.type.split("/")[1] || "png").replace("jpeg", "jpg");
   m.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="${tr("그림 크게 보기")}">
     <img class="pic-big" src="${picUrl(p)}" alt="${esc(p.title || PIC_KIND[p.kind])}">
@@ -2808,7 +2812,7 @@ function openFoxPick(){
       <span class="spark s1">✦</span><span class="spark s2">✦</span><span class="spark s3">✦</span>
       <p class="fox-q"><span class="ul">${esc(q.text)}</span></p>
       ${q.why ? `<span class="fox-why">${tr("그때 나는 이렇게 답했어요")}<br>“${esc(q.why)}”</span>` : ""}
-      <span class="fox-src">『${esc(q.b.title)}』 ${esc(q.b.author)}${q.page ? ` · ${esc(fmtPos(q.page, q.b.format))}` : ""}${q.createdAt ? `<br>${tr("{d}에 길들인 문장", {d: fmtDate(q.createdAt)})}` : ""}</span>
+      <span class="fox-src">${bkT(esc(q.b.title))}${LANG === "ko" ? " " : " · "}${esc(q.b.author)}${q.page ? ` · ${esc(fmtPos(q.page, q.b.format))}` : ""}${q.createdAt ? `<br>${tr("{d}에 길들인 문장", {d: fmtDate(q.createdAt)})}` : ""}</span>
     </div>
     <button class="linkbtn fox-send" type="button" id="fox-send">${ICON_SHARE}${tr("이 문장 친구에게 보내기")}</button>
     <div class="two"><button class="btn ghost" type="button" id="fox-again">${all.length > 1 ? tr("다른 문장") : tr("닫기")}</button><button class="btn" type="button" id="fox-open">${tr("책 보러 가기")}</button></div>
@@ -2916,10 +2920,10 @@ function openShare(b){
   };
   $("#share-go").onclick = async () => {
     const d = shareData(), url = shareUrl(d);
-    const text = `${tr("어린 시절의 {w}에게", {w: d.w || tr("친구")})}\n\n『${d.t}』${d.a ? " " + d.a : ""}${d.q ? `\n\n“${d.q}”` : ""}\n\n${tr("Book612에서 보낸 책 카드예요.")}`;
+    const text = `${tr("어린 시절의 {w}에게", {w: d.w || tr("친구")})}\n\n${bkT(d.t)}${d.a ? (LANG === "ko" ? " " : " · ") + d.a : ""}${d.q ? `\n\n“${d.q}”` : ""}\n\n${tr("Book612에서 보낸 책 카드예요.")}`;
     if(inAppNotice()) return;
     if(navigator.share){
-      try { await navigator.share({title: `『${d.t}』`, text, url}); m.hidden = true; return; }
+      try { await navigator.share({title: bkT(d.t), text, url}); m.hidden = true; return; }
       catch(e){
         if(e.name === "AbortError") return;
         console.warn("share link", e);
@@ -2961,7 +2965,7 @@ function openQuoteShare(b, q){
   $("#qs-text").onclick = async () => {
     if(inAppNotice()) return;
     const o = qsOpts();
-    const text = `${o.to ? `${tr("어린 시절의 {w}에게", {w: o.to})}\n\n` : ""}“${q.text}”\n\n『${b.title}』${b.author ? " " + b.author : ""}${o.pos ? " · " + o.pos : ""}${o.why ? `\n\n${tr("그때 나는 이렇게 생각했어요.")}\n${q.why}` : ""}\n\n${tr("Book612에 길들여 둔 문장이에요.")}`;
+    const text = `${o.to ? `${tr("어린 시절의 {w}에게", {w: o.to})}\n\n` : ""}“${q.text}”\n\n${bkT(b.title)}${b.author ? (LANG === "ko" ? " " : " · ") + b.author : ""}${o.pos ? " · " + o.pos : ""}${o.why ? `\n\n${tr("그때 나는 이렇게 생각했어요.")}\n${q.why}` : ""}\n\n${tr("Book612에 길들여 둔 문장이에요.")}`;
     if(navigator.share){
       try { await navigator.share({text}); m.hidden = true; return; }
       catch(e){ if(e.name === "AbortError") return; }
@@ -3034,7 +3038,7 @@ function drawQuoteCard(c, o){
   ctx.fillStyle = "rgba(253,243,220,.35)"; ctx.fillRect(W / 2 - 40, bottomTop, 80, 3);
   ctx.font = `700 38px ${FONT}`; ctx.fillStyle = "#fdf3dc";
   let by = bottomTop + 70;
-  for(const ln of clampLines(wrapText(ctx, `『${b.title}』`, maxW), 2)){ ctx.fillText(ln, W / 2, by); by += 50; }
+  for(const ln of clampLines(wrapText(ctx, bkT(b.title), maxW), 2)){ ctx.fillText(ln, W / 2, by); by += 50; }
   ctx.font = `500 30px ${FONT}`; ctx.fillStyle = "rgba(253,243,220,.7)";
   ctx.fillText([b.author, o.pos].filter(Boolean).join(" · "), W / 2, by);
   cardLogo(ctx, W, H);
