@@ -96,6 +96,20 @@ svg{display:block;flex:none}
 }
 .lg-pf{transform-box:fill-box;transform-origin:center;opacity:0}
 .head .sp{flex:1}
+.lang-wrap{position:relative;flex:none}
+.lang-btn{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;gap:1px;min-width:40px;padding:5px 8px;border-radius:12px;
+  border:1px solid #2a3a6e;background:radial-gradient(circle at 35% 30%,#1e2f63 0%,#0d1636 55%,#050915 100%);cursor:pointer}
+.lang-btn .lb-globe{position:relative;display:block}
+.lang-btn .lb-code{position:relative;font-size:10px;font-weight:800;letter-spacing:.06em;color:#f6f1e7;line-height:1.1}
+.lb-star{position:absolute;border-radius:50%;background:#fff;box-shadow:0 0 3px 1px rgba(255,255,255,.7);animation:lb-tw 2.4s ease-in-out infinite;pointer-events:none}
+@keyframes lb-tw{0%,100%{opacity:.25;transform:scale(.7)}50%{opacity:1;transform:scale(1.15)}}
+.lb-land{animation:lb-spin 14s linear infinite}
+@keyframes lb-spin{to{transform:translateX(-24px)}}
+.lang-menu{position:fixed;z-index:70;min-width:130px;background:var(--card);border:1px solid var(--line);border-radius:12px;
+  box-shadow:0 8px 22px rgba(20,26,51,.22);overflow:hidden}
+.lang-menu button{display:flex;justify-content:space-between;align-items:center;width:100%;border:0;background:none;padding:10px 14px;font:inherit;font-size:14px;color:var(--text);text-align:left}
+.lang-menu button[aria-pressed="true"]{font-weight:800;color:var(--coral-ink);background:var(--coral-soft)}
+@media (prefers-reduced-motion:reduce){.lb-star,.lb-land{animation:none}}
 .icon-btn{border:0;background:none;width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;color:var(--text-2)}
 .icon-btn:active{background:var(--soft)}
 .page-title{display:flex;align-items:center;gap:8px;padding-block:16px 12px}
@@ -1093,8 +1107,7 @@ document.addEventListener("visibilitychange", () => { if(document.hidden) stopSc
 // 오늘의 밑줄 → 지금 읽는 책(바로 밑줄 긋기) → 읽고 싶은 책 → 올해 기록
 function homeView(){
   const now = new Date();
-  const head = `<header class="head">${BRAND}<span class="sp"></span>
-    ${books.length ? `<button class="icon-btn" type="button" data-go="#/search" aria-label="${tr("찾기")}">${ICON_SEARCH}</button>` : ""}</header>`;
+  const head = `<header class="head">${BRAND}<span class="sp"></span>${langButton()}</header>`;
   if(!books.length) return `${head}
     <div class="welcome">${logoLockup(150)}
       <h2>${tr("마음에 남은 문장을")}<br>${tr("나의 별에 모아 두세요")}</h2>
@@ -2898,6 +2911,24 @@ function meView(){
 let shareBook = null;
 // 언어 바꾸기: 고른 언어를 기억하고(bt_lang) 주소의 ?lang= 를 떼고 다시 연다
 const ICON_GLOBE = `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true" style="flex:none;color:var(--coral)"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.8 3.8 5.8 3.8 9s-1.2 6.2-3.8 9c-2.6-2.8-3.8-5.8-3.8-9s1.2-6.2 3.8-9z"/></svg>`;
+// B612(홈) 오른쪽 위 언어 단추: 바람(BARAM)과 같은 밤하늘 지구본 + 'KO'/'EN'. 누르면 한국어/English 목록.
+// 찾기는 장미정원·길들인 문장 화면 위에 그대로 있다.
+const LB_STARS = [[10,12,1.5,0],[82,9,2,.8],[88,42,1.2,1.6],[7,48,1.2,.4],[16,80,1.5,1.2],[86,76,1.2,2],[50,6,1,1],[64,88,1,.6]];
+const LB_LAND = `<path d="M2 7c2-2 5-2 6 0s-1 4 1 5-1 4-3 3-2-3-4-3 -1-3 0-5z"/><path d="M12 4c2-1 5 0 5 2s-2 2-1 4 3 1 2 4-3 3-4 1 0-4-2-5-1-5 0-6z"/><path d="M19 15c1-1 3 0 3 2s-2 3-3 2 -1-3 0-4z"/><path d="M7 17c1 0 2 1 2 2s-1 2-2 1-1-3 0-3z"/>`;
+const GLOBE_SVG = `<svg class="lb-globe" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+  <defs><radialGradient id="lb-sea" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#7cc4ff"/><stop offset=".6" stop-color="#2f74d0"/><stop offset="1" stop-color="#173f86"/></radialGradient>
+  <radialGradient id="lb-shade" cx="35%" cy="30%" r="80%"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></radialGradient>
+  <clipPath id="lb-clip"><circle cx="12" cy="12" r="10"/></clipPath></defs>
+  <circle cx="12" cy="12" r="10" fill="url(#lb-sea)"/>
+  <g clip-path="url(#lb-clip)"><g class="lb-land" fill="#62c47e">${LB_LAND}<g transform="translate(24 0)">${LB_LAND}</g></g></g>
+  <circle cx="12" cy="12" r="10" fill="url(#lb-shade)"/><circle cx="12" cy="12" r="9.6" fill="none" stroke="#bfe0ff" stroke-opacity=".5" stroke-width=".6"/></svg>`;
+function langButton(){
+  return `<div class="lang-wrap"><button class="lang-btn" type="button" data-langmenu aria-haspopup="true" aria-label="Language / 언어">
+    ${LB_STARS.map(([l, t, sz, d]) => `<span class="lb-star" style="left:${l}%;top:${t}%;width:${sz}px;height:${sz}px;animation-delay:${d}s"></span>`).join("")}
+    ${GLOBE_SVG}<span class="lb-code">${LANG === "ko" ? "KO" : "EN"}</span></button>
+    <div class="lang-menu" hidden>${[["ko", "한국어"], ["en", "English"]].map(([c, l]) =>
+      `<button type="button" lang="${c}" data-setlang="${c}" aria-pressed="${LANG === c}">${l}${LANG === c ? "<span>✓</span>" : ""}</button>`).join("")}</div></div>`;
+}
 function setLang(l){
   if(l === LANG) return;
   try { localStorage.setItem("bt_lang", l); } catch {}
@@ -3498,7 +3529,16 @@ async function importBackup(file){
 }
 
 // ───────────────────────── 버튼 처리 ─────────────────────────
+addEventListener("scroll", () => document.querySelectorAll(".lang-menu").forEach(m => m.hidden = true), {passive: true});
 document.addEventListener("click", e => {
+  const lb = e.target.closest("[data-langmenu]");
+  document.querySelectorAll(".lang-menu").forEach(m => { if(!lb || m.parentNode !== lb.parentNode) m.hidden = true; });
+  if(lb){
+    // 홈 하늘 칸이 넘치는 부분을 잘라 내서(overflow:hidden) 목록은 화면 기준(fixed)으로 단추 바로 아래에 띄운다
+    const m = lb.parentNode.querySelector(".lang-menu"), r = lb.getBoundingClientRect();
+    m.style.top = r.bottom + 6 + "px"; m.style.right = Math.max(8, document.documentElement.clientWidth - r.right) + "px";
+    m.hidden = !m.hidden; return;
+  }
   const t = e.target.closest("button"); if(!t || t.closest("#modal")) return;
   const r = parseRoute();
   const cur = r.name === "book" ? findBook(r.arg) : null;
