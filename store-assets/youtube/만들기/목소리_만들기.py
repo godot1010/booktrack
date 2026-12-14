@@ -5,6 +5,6 @@ from supertonic import TTS
 cfg = json.load(open(sys.argv[1], encoding="utf-8")); out = sys.argv[2]
 t = TTS(); st = t.get_voice_style(cfg["voice"]); sr = t.sample_rate; durs = []
 for i, s in enumerate(cfg["lines"]):
-    w, _ = t.synthesize(s, st, total_steps=16, speed=cfg.get("speed", 0.92), lang="ko")
+    w, _ = t.synthesize(s, st, total_steps=16, speed=cfg.get("speed", 0.92), lang=cfg.get("lang", "ko"))
     w = np.asarray(w).reshape(-1); sf.write(f"{out}/s{i}.wav", w, sr); durs.append(round(len(w) / sr, 2))
 json.dump(durs, open(f"{out}/durs.json", "w")); print(durs, round(sum(durs), 1))

@@ -8,7 +8,7 @@ __LIB__
   const browser = page.context().browser();
   const Z = 1080 / 390;
   const sleep = ms => new Promise(r => setTimeout(r, ms));
-  const ctx = await browser.newContext({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, locale: 'ko-KR',
+  const ctx = await browser.newContext({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, locale: '__LOCALE__',
     recordVideo: { dir: OUT, size: { width: 1080, height: 1920 } } });
   await ctx.addInitScript((Z) => {
     document.addEventListener('DOMContentLoaded', () => {

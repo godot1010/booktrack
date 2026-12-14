@@ -31,6 +31,17 @@ const T = {
   t4: ['다 읽은 책은<br><b>별이 되어요</b>', '나의 별 지도'],
   t5: ['로그인 없이<br><b>기록은 내 폰 안에만</b>', '광고 없이, 무료로'],
 };
+// 영어판(?lang=en, 2026-12-14)
+const EN = new URLSearchParams(location.search).get("lang") === "en";
+if(EN) Object.assign(T, {
+  t0: ['Books &amp; <b>tamed lines</b>', 'Book612 · a cozy reading log'],
+  t1: ['Type a title,<br><b>the rest fills in</b>', 'Barcode · title search · e-books · audiobooks'],
+  t2: ['Keep the lines<br><b>that stayed with you</b>', 'With page numbers, photos, even your voice'],
+  t3: ['Revisit them<br><b>anytime</b>', 'The fox picks a line for you'],
+  t4: ['Send a line<br><b>as a card</b>', 'To a friend, with a few taps'],
+  t5: ['Finished books<br><b>become stars</b>', 'Your own star map'],
+  t6: ['No sign-in.<br><b>It stays on your phone</b>', 'No ads. Free.'],
+});
 const root = document.getElementById("root");
 if(L === "bg"){
   let s = '<div class="bg"></div>';
@@ -40,7 +51,7 @@ if(L === "bg"){
   root.innerHTML = s;
 } else if(L === "end"){
   root.innerHTML = `<div class="end"><img src="../../../public/icon-512.png" alt=""><div class="big">B<span>ook</span>612</div>
-    <div class="t">책과 길들인 문장</div><div class="s2">로그인 없이 · 기록은 내 폰 안에만</div><div class="play">Google Play에서 무료로 받기</div></div>`;
+    <div class="t">${EN ? "Books &amp; Tamed Lines" : "책과 길들인 문장"}</div><div class="s2">${EN ? "No sign-in · Your records stay on your phone" : "로그인 없이 · 기록은 내 폰 안에만"}</div><div class="play">${EN ? "Get it free on Google Play" : "Google Play에서 무료로 받기"}</div></div>`;
 } else if(T[L]){
   root.innerHTML = `<div class="txt"><div class="h">${T[L][0]}</div><div class="s">${T[L][1]}</div></div>`;
 }
