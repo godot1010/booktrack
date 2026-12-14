@@ -13,13 +13,15 @@ export async function onRequestGet({ request, waitUntil }) {
   if (!/^[a-z]{2}$/.test(cc)) cc = "us";
   const cacheKey = new Request(`https://booktrack-cache/apple-books/${cc}/${chart}?v=1`);
   const cache = caches.default;
-  const hit = await cache.match(cacheKey);
+  const check = url.searchParams.get("check");
+  const hit = check ? null : await cache.match(cacheKey);
   if (hit) return hit;
 
-  // 그 나라 애플 북스가 없으면(오류) 미국 순위로
-  let feed = await getFeed(cc, chart), usedCc = cc;
-  if (!feed && cc !== "us") { feed = await getFeed("us", chart); usedCc = "us"; }
-  if (!feed) return json({ error: "apple_fail" }, 502);
+  // 그 나라 애플 북스가 없으면(오류) 미국 순위로. 미국 순위로 대신한 결과는 1시간만 저장(잠깐 오류였을 수 있어서)
+  const errs = [];
+  let feed = await getFeed(cc, chart, errs), usedCc = cc;
+  if (!feed && cc !== "us") { feed = await getFeed("us", chart, errs); usedCc = "us"; }
+  if (!feed) return json({ error: "apple_fail", detail: errs }, 502);
 
   const items = feed.results.slice(0, SIZE).map((b, i) => ({
     rank: i + 1,
@@ -33,20 +35,26 @@ export async function onRequestGet({ request, waitUntil }) {
   })).filter(x => x.title);
   if (items.length < 5) return json({ error: "too_few", n: items.length }, 502);
 
+  const hours = usedCc === cc ? CACHE_HOURS : 1;
   const res = json({ chart, cc: usedCc, kind: "apple", date: feed.updated || "", items }, 200,
-    { "cache-control": `public, max-age=${CACHE_HOURS * 3600}` });
+    { "cache-control": `public, max-age=${hours * 3600}` });
   waitUntil(cache.put(cacheKey, res.clone()));
   return res;
 }
 
-async function getFeed(cc, chart) {
-  try {
-    const r = await fetch(`https://rss.marketingtools.apple.com/api/v2/${cc}/books/top-${chart}/${SIZE}/books.json`,
-      { signal: AbortSignal.timeout(8000) });
-    if (!r.ok) return null;
-    const d = await r.json();
-    return d?.feed?.results?.length ? d.feed : null;
-  } catch { return null; }
+// 애플 서버가 가끔 실패해서 한 번 더 해 본다
+async function getFeed(cc, chart, errs) {
+  for (let t = 0; t < 2; t++) {
+    try {
+      const r = await fetch(`https://rss.marketingtools.apple.com/api/v2/${cc}/books/top-${chart}/${SIZE}/books.json`,
+        { signal: AbortSignal.timeout(8000), headers: { accept: "application/json", "user-agent": "Mozilla/5.0 (compatible; Book612/1.0)" } });
+      if (!r.ok) { errs.push(cc + ":" + r.status); continue; }
+      const d = await r.json();
+      if (d?.feed?.results?.length) return d.feed;
+      errs.push(cc + ":empty");
+    } catch (e) { errs.push(cc + ":" + (e.message || e.name)); }
+  }
+  return null;
 }
 
 const clean = s => String(s || "").replace(/\s+/g, " ").trim();
