@@ -2245,15 +2245,18 @@ function scanResultBody(){
 }
 
 // 책 정보 서버 주소: 한국어판은 카카오(/api/book, /api/search), 영어판은 Google Books·Open Library(/api/en-book)
-const bookApi = isbn => LANG === "ko" ? `/api/book?isbn=${isbn}` : `/api/en-book?isbn=${isbn}`;
-const searchApi = q => LANG === "ko" ? `/api/search?q=${encodeURIComponent(q)}` : `/api/en-book?q=${encodeURIComponent(q)}`;
+// 영어판이라도 한국 책(ISBN 978-89·979-11)과 한글 검색어는 카카오로 찾는다(Open Library에는 한국 책이 거의 없다)
+const KO_ISBN = isbn => /^(97889|97911)/.test(String(isbn));
+const HAS_HANGUL = t => /[가-힣]/.test(String(t || ""));
+const bookApi = isbn => LANG === "ko" || KO_ISBN(isbn) ? `/api/book?isbn=${isbn}` : `/api/en-book?isbn=${isbn}`;
+const searchApi = q => LANG === "ko" || HAS_HANGUL(q) ? `/api/search?q=${encodeURIComponent(q)}` : `/api/en-book?q=${encodeURIComponent(q)}`;
 
 // 작가 소개: 위키백과에서 찾는다(/api/author, 영어판은 영어 위키백과). 못 찾거나 4초 넘게 걸리면 빈칸으로 둔다.
 async function fetchAuthorBio(author, title){
   if(!author) return null;
   try {
     const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 4000);
-    const r = await fetch(`/api/author?name=${encodeURIComponent(author)}&title=${encodeURIComponent(title || "")}${LANG === "ko" ? "" : "&lang=" + LANG}`, {signal: ctl.signal});
+    const r = await fetch(`/api/author?name=${encodeURIComponent(author)}&title=${encodeURIComponent(title || "")}${LANG === "ko" || HAS_HANGUL(author) ? "" : "&lang=" + LANG}`, {signal: ctl.signal});   // 한글 이름이면 한국어 위키백과
     clearTimeout(t);
     if(!r.ok) return null;
     const d = await r.json();
