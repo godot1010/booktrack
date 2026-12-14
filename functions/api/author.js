@@ -14,12 +14,14 @@ export async function onRequestGet({ request, waitUntil }) {
   const url = new URL(request.url);
   // 여러 명이면 첫 번째 사람만, 괄호 속 역할 표시는 지운다
   const lang = url.searchParams.get("lang") === "en" ? "en" : "ko";
-  const name = String(url.searchParams.get("name") || "").split(/[,·]/)[0].replace(/\(.*?\)/g, "").replace(/\s+/g, " ").trim();
+  let name = String(url.searchParams.get("name") || "").split(/[,·]/)[0].replace(/\(.*?\)/g, "").replace(/\s+/g, " ").trim();
+  // 영어 이름의 붙은 머리글자(J.R.R. Tolkien)는 위키백과 제목처럼 띄운다(J. R. R. Tolkien)
+  if (url.searchParams.get("lang") === "en") name = name.replace(/\b([A-Z])\.(?=[A-Z])/g, "$1. ");
   if (!name || name.length > 40) return json({ error: "bad_name" }, 400);
   // 부제목과 끝의 권 번호('… 1', '… 2권')는 빼고 비교한다
   const book = squash(String(url.searchParams.get("title") || "").split(/[:(\-–—]/)[0].replace(/\s+\d+\s*권?\s*$/, ""));
 
-  const cacheKey = new Request(`https://booktrack-cache/author/${lang === "ko" ? "" : lang + "/"}${encodeURIComponent(name)}/${encodeURIComponent(book)}?v=2`);
+  const cacheKey = new Request(`https://booktrack-cache/author/${lang === "ko" ? "" : lang + "/"}${encodeURIComponent(name)}/${encodeURIComponent(book)}?v=3`);
   const cache = caches.default;
   const hit = await cache.match(cacheKey);
   if (hit) return hit;
@@ -40,7 +42,7 @@ async function findWriter(name, book, lang) {
   const q = new URLSearchParams({ action: "query", list: "search", srsearch: name, srlimit: "10", format: "json", origin: "*" });
   const r = await get(`${host}/w/api.php?${q}`);
   const titles = ((await r.json()).query?.search || []).map(s => s.title)
-    .filter(t => { const x = t.toLowerCase(), n = name.toLowerCase(); return x === n || x.startsWith(`${n} (`); });
+    .filter(t => { const k = v => v.toLowerCase().replace(/[.\s]/g, ""), x = t.toLowerCase(), n = name.toLowerCase(); return x === n || x.startsWith(`${n} (`) || k(t.replace(/\s*\(.*$/, "")) === k(name); });
   // '이름 (작가)'처럼 괄호에 직업이 붙은 문서를 먼저 본다
   titles.sort((a, b) => score(b, isWriter) - score(a, isWriter));
 
