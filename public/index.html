@@ -1061,7 +1061,6 @@ function render(animate){
   else if(r.name === "quotes") v.innerHTML = quotesView();
   else if(r.name === "pictures") v.innerHTML = picturesView();
   else if(r.name === "draw"){ drawBook = r.arg; v.innerHTML = drawView(); mountDraw(); }
-  else if(r.name === "popular" && LANG !== "ko") return goReplace("#/home");   // 베스트셀러는 한국어판에만
   else if(r.name === "popular"){ if(r.arg === "month" || r.arg === "week") popularPeriod = r.arg; v.innerHTML = popularView(); loadPopular(popularPeriod); }
   else if(r.name === "me" || r.name === "settings") v.innerHTML = meView();
   else if(r.name === "search"){
@@ -1071,7 +1070,7 @@ function render(animate){
   else v.innerHTML = homeView();
   fitLockups(v);
   if(animate){ v.classList.remove("view-in"); void v.offsetWidth; v.classList.add("view-in"); starDust(); }
-  if((r.name === "home" || r.name === "") && LANG === "ko") loadPopular(popularPeriod);
+  if(r.name === "home" || r.name === "") loadPopular(popularPeriod);
   const tab = {home: "nav-home", popular: "nav-home", lookup: "", scan: "", add: "", shelf: "nav-shelf", book: "nav-shelf", quotes: "nav-quotes", pictures: "nav-quotes", draw: "nav-quotes", me: "nav-me", settings: "nav-me"}[r.name] || (r.name === "" ? "nav-home" : "");
   ["nav-home", "nav-shelf", "nav-quotes", "nav-me"].forEach(id => {
     const el = $("#" + id);
@@ -1136,7 +1135,7 @@ function homeView(){
       : `<div class="empty-card">${tr("서점에서 본 책, 누가 권한 책을 담아 두세요.")}
           <button class="btn sm ghost" type="button" data-go="#/scan">${tr("읽고 싶은 책 담기")}</button></div>`}
   </section>
-  ${LANG === "ko" ? popularSection() : ""}
+  ${popularSection()}
   <section class="section">
     <div class="sec-head"><h2>${tr("나의 별 지도")}<small>· ${tr("{y}년 기록", {y: year})}</small></h2></div>
     <button class="year-strip" type="button" data-go="#/me">${starMap(books.filter(b => b.status === "done" && b.finishedAt && new Date(b.finishedAt).getFullYear() === year), 72, 48, true)}<span class="t">${tr("<span class=\"big num\">{n}</span> 권을 다 읽고<br>길들인 문장 {q}개를 별처럼 모았어요", {n: doneThisYear, q: allQuotes().length})}</span>${svg('<path d="m9 6 6 6-6 6"/>', 18)}</button>
@@ -3224,20 +3223,23 @@ let popularPeriod = "week";
 const popular = {week: null, month: null};       // {start, end, items}
 const popularState = {week: "idle", month: "idle"}; // idle | loading | ok | error
 const POP_TTL = 6 * 3600e3;
+// 영어판은 뉴욕타임스 베스트셀러(/api/nyt): 'week' 칸 = 소설, 'month' 칸 = 비소설. 폰 저장 이름도 따로.
+const POP_KEY = period => LANG === "ko" ? "bt_popular2_" + period : "bt_nyt_" + period;
+const NYT_NOTE = `<a href="https://www.nytimes.com/books/best-sellers/" target="_blank" rel="noopener">Data provided by The New York Times</a>`;
 
 function loadPopular(period){
   if(popularState[period] === "loading" || popularState[period] === "ok") return showPopular();
   try {
-    const saved = JSON.parse(localStorage.getItem("bt_popular2_" + period) || "null");
+    const saved = JSON.parse(localStorage.getItem(POP_KEY(period)) || "null");
     if(saved && Date.now() - saved.at < POP_TTL && saved.data?.items?.length){
       popular[period] = saved.data; popularState[period] = "ok"; return showPopular();
     }
   } catch {}
   popularState[period] = "loading"; showPopular();
-  fetch(`/api/popular?period=${period}`).then(r => r.ok ? r.json() : Promise.reject(r.status)).then(d => {
+  fetch(LANG === "ko" ? `/api/popular?period=${period}` : `/api/nyt?list=${period === "month" ? "nonfiction" : "fiction"}`).then(r => r.ok ? r.json() : Promise.reject(r.status)).then(d => {
     if(!d.items?.length) throw 0;
     popular[period] = d; popularState[period] = "ok";
-    try { localStorage.setItem("bt_popular2_" + period, JSON.stringify({at: Date.now(), data: d})); } catch {}
+    try { localStorage.setItem(POP_KEY(period), JSON.stringify({at: Date.now(), data: d})); } catch {}
   }).catch(() => { popularState[period] = "error"; }).finally(showPopular);
 }
 
@@ -3254,8 +3256,8 @@ function showPopular(){
 }
 
 const popSeg = () => `<div class="mini-seg" role="group" aria-label="${tr("기간")}">
-  <button type="button" data-pop="week" aria-pressed="${popularPeriod === "week"}">${tr("주간")}</button>
-  <button type="button" data-pop="month" aria-pressed="${popularPeriod === "month"}">${tr("월간")}</button></div>`;
+  <button type="button" data-pop="week" aria-pressed="${popularPeriod === "week"}">${LANG === "ko" ? tr("주간") : "Fiction"}</button>
+  <button type="button" data-pop="month" aria-pressed="${popularPeriod === "month"}">${LANG === "ko" ? tr("월간") : "Nonfiction"}</button></div>`;
 
 function popularSection(){
   return `<section class="section" id="popular-sec"${popularState[popularPeriod] === "error" ? " hidden" : ""}>
@@ -3276,12 +3278,12 @@ function popularBox(n){
       <span class="t"><h3>${esc(it.title)}</h3><span class="by">${esc([it.author, it.publisher].filter(Boolean).join(" · "))}</span></span>
       ${mineIsbn.has(it.isbn) || mineTitle.has(titleKey(it.title)) ? `<span class="mine">${tr("정원에 있음")}</span>` : ""}</button>`).join("")}</div>
     ${n < d.items.length ? `<button class="btn ghost more-btn" type="button" data-go="#/popular/${popularPeriod}">${tr("더 보기 ({n}위까지)", {n: d.items.length})}</button>` : ""}
-    <p class="src-note">${d.kind === "bestseller" ? `${popularPeriod === "month" ? tr("이번 달") : tr("이번 주")} ${tr("많이 팔린 책 · 예스24 베스트셀러(국내도서)")}` : `${tr("전국 공공도서관에서 많이 빌린 책 ·")} ${short(d.start)}~${short(d.end)} ${tr("· 도서관 정보나루")}`}</p>`;
+    <p class="src-note">${d.kind === "nyt" ? `${d.list === "nonfiction" ? "Nonfiction" : "Fiction"} (print & e-book)${d.date ? " · " + fmtMonthDay(d.date + "T12:00:00") : ""} · ${NYT_NOTE}` : d.kind === "bestseller" ? `${popularPeriod === "month" ? tr("이번 달") : tr("이번 주")} ${tr("많이 팔린 책 · 예스24 베스트셀러(국내도서)")}` : `${tr("전국 공공도서관에서 많이 빌린 책 ·")} ${short(d.start)}~${short(d.end)} ${tr("· 도서관 정보나루")}`}</p>`;
 }
 
 function popularView(){
   return `<div class="topbar"><button class="back" type="button" data-back aria-label="${tr("뒤로")}">${ICON_BACK}</button><h1>${tr("다른 별에서는")}</h1>${popSeg()}</div>
-  <p class="page-sub" style="margin:0 0 10px">${PIC_TRAIN}${tr("요즘 서점에서 많이 팔리는 책")}</p>
+  <p class="page-sub" style="margin:0 0 10px">${PIC_TRAIN}${LANG === "ko" ? tr("요즘 서점에서 많이 팔리는 책") : "This week's New York Times bestsellers"}</p>
   <div id="popular-page" style="margin-top:6px">${popularBox(20)}</div>`;
 }
 
@@ -3314,12 +3316,12 @@ function openPopularSheet(it){
   // 책 소개: 카카오 책 정보(ISBN)로, ISBN이 없으면 제목 검색으로 가져와 보여 준다
   const infoP = (async () => {
     try {
-      if(it.isbn){ const r = await fetch(`/api/book?isbn=${it.isbn}`); if(r.ok) return await r.json(); }
-      else { const r = await fetch(`/api/search?q=${encodeURIComponent(it.title)}`); if(r.ok){ const d = await r.json(); const k = x => x.replace(/\s/g, ""); return (d.items || []).find(x => k(x.title).startsWith(k(it.title))) || {}; } }
+      if(it.isbn){ const r = await fetch(bookApi(it.isbn)); if(r.ok) return await r.json(); }
+      else { const r = await fetch(searchApi(it.title)); if(r.ok){ const d = await r.json(); const k = x => x.replace(/\s/g, ""); return (d.items || []).find(x => k(x.title).startsWith(k(it.title))) || {}; } }
     } catch {}
     return {};
   })();
-  infoP.then(info => { const el = $("#pop-sum"); if(el) el.textContent = info.summary || tr("책 소개를 찾지 못했어요."); });
+  infoP.then(info => { const el = $("#pop-sum"); if(el) el.textContent = info.summary || it.summary || tr("책 소개를 찾지 못했어요."); });
   if(mine) $("#pop-open").onclick = () => { m.hidden = true; go("#/book/" + encodeURIComponent(mine.id)); };
   else $("#pop-add").onclick = async () => {
     const btn = $("#pop-add"); btn.disabled = true; btn.textContent = tr("담는 중…");
@@ -3327,7 +3329,7 @@ function openPopularSheet(it){
     const info = await infoP;
     const bio = await fetchAuthorBio(info.author || it.author, it.title);
     const b = normalizeBook({id: newId(), title: info.title || it.title, author: info.author || it.author, publisher: info.publisher || it.publisher,
-      isbn: info.isbn || it.isbn, cover: info.cover || it.cover, summary: info.summary || "", genre: GENRES.includes(info.genre) ? info.genre : (it.genre || "기타"),
+      isbn: info.isbn || it.isbn, cover: info.cover || it.cover, summary: info.summary || it.summary || "", genre: GENRES.includes(info.genre) ? info.genre : (it.genre || "기타"),
       authorBio: bio?.bio || "", authorBioUrl: bio?.url || "", status: "want", ...newDates("want"), quotes: [], createdAt: nowIso()});
     books.push(b); await saveBook(b);
     m.hidden = true; plantedScene("want");

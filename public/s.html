@@ -104,7 +104,7 @@ if(!d){
 } else {
   document.title = EN ? `${d.t} — Book612 book card` : `『${d.t}』 — Book612 책 카드`;
   // 표지 사진은 책 정보 서비스(카카오, 국립중앙도서관, 알라딘 이미지) 주소일 때만 보여 준다
-  const okCover = /^https:\/\/([a-z0-9-]+\.)*(kakaocdn\.net|nl\.go\.kr)\//.test(d.c || "") || /^https:\/\/image\.(aladin\.co\.kr|yes24\.com)\//.test(d.c || "") || /^https:\/\/(books\.google\.com|covers\.openlibrary\.org)\//.test(d.c || "");
+  const okCover = /^https:\/\/([a-z0-9-]+\.)*(kakaocdn\.net|nl\.go\.kr)\//.test(d.c || "") || /^https:\/\/image\.(aladin\.co\.kr|yes24\.com)\//.test(d.c || "") || /^https:\/\/(books\.google\.com|covers\.openlibrary\.org)\//.test(d.c || "") || /^https:\/\/storage\.googleapis\.com\/du-prd\/books\//.test(d.c || "");
   const state = T(["지금 읽고 있어요", "다 읽었어요", "읽고 싶은 책이에요"][d.s] || "지금 읽고 있어요");
   const who = esc(String(d.w || T("친구")).slice(0, 12));
   app.innerHTML = `${BRAND}

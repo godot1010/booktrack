@@ -9,7 +9,9 @@ const MAX_BYTES = 2_000_000;
 export async function onRequestGet({ request, waitUntil }) {
   let target;
   try { target = new URL(new URL(request.url).searchParams.get("u") || ""); } catch { return new Response("bad url", { status: 400 }); }
-  if (!/^https?:$/.test(target.protocol) || !OK_HOST.test(target.hostname)) return new Response("not allowed", { status: 403 });
+  // 뉴욕타임스 순위 표지는 storage.googleapis.com 중 뉴욕타임스 폴더만
+  const nytCover = target.hostname === "storage.googleapis.com" && target.pathname.startsWith("/du-prd/books/");
+  if (!/^https?:$/.test(target.protocol) || !(OK_HOST.test(target.hostname) || nytCover)) return new Response("not allowed", { status: 403 });
 
   const cacheKey = new Request("https://booktrack-cache/cover/" + encodeURIComponent(target.href));
   const cache = caches.default;
