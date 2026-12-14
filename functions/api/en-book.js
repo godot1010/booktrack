@@ -16,7 +16,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
   if (!isbn && q.length < 2) return json({ error: "short_query" }, 400);
   if (isbn && !/^(\d{13}|\d{9}[\dX])$/.test(isbn)) return json({ error: "bad_isbn" }, 400);
 
-  const cacheKey = new Request(`https://booktrack-cache/en-book/${isbn ? "isbn/" + isbn : "q/" + encodeURIComponent(q.toLowerCase())}?v=4`);
+  const cacheKey = new Request(`https://booktrack-cache/en-book/${isbn ? "isbn/" + isbn : "q/" + encodeURIComponent(q.toLowerCase())}?v=5`);
   const cache = caches.default;
   const hit = await cache.match(cacheKey);
   if (hit) return hit;
