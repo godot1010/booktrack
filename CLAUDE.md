@@ -484,4 +484,6 @@ booktrack-mockup.html      # 2단계 화면 시안 (배포 안 함)
   **받는 화면·방침·설정 영어**(같은 날): 영어판 공유 링크는 `/s-en#…`(`functions/s-en.js`가 s.html을 그대로 가져와 카톡 미리보기 글만 영어로), 카드에 `l:"en"`.
   s.html은 /s-en 또는 l:en이면 영어(옛 링크는 한국어). 헌사 영어 "To {w}, when you were a child". privacy.html 아래 영어 전문(`#en`, 앱 영어판은 privacy#en으로 연결),
   영어 책 서비스도 안내에 추가(시행일 2026-12-14). `manifest-en.json`(영어판이면 head에서 바꿔 낌). 서비스 워커 v21.
+  형 "영어판에서 한국 책 바코드가 안 찾아진다" → Open Library엔 한국 책이 거의 없음. **영어판이라도 한국 ISBN(978-89·979-11)·한글 검색어는 카카오(/api/book·/api/search)로,
+  한글 작가 이름은 한국어 위키백과로**(`KO_ISBN`, `HAS_HANGUL`). 서비스 워커 v22.
   남은 것: 폰 언어 자동·🌐 단추(형 확인 뒤), 영어 스토어 등록정보.
