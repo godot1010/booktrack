@@ -3224,8 +3224,9 @@ const popular = {week: null, month: null};       // {start, end, items}
 const popularState = {week: "idle", month: "idle"}; // idle | loading | ok | error
 const POP_TTL = 6 * 3600e3;
 // 영어판은 애플 북스 나라별 순위(/api/apple-books): 'week' 칸 = 유료 인기, 'month' 칸 = 무료 인기. 폰 저장 이름도 따로.
-// 나라는 폰 언어의 지역(en-GB → gb, en-AU → au), 지역이 없으면 미국.
-const POP_CC = (((navigator.languages || [])[0] || navigator.language || "").split("-")[1] || "us").toLowerCase();
+// 나라는 폰의 영어 설정 지역(en-GB → gb, en-AU → au). 영어 설정이 없거나 지역이 없으면 미국(한국어 폰에서 영어판을 골라도 미국 순위).
+const POP_CC = ((((navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ""])
+  .find(l => /^en-[a-z]{2}$/i.test(l)) || "").split("-")[1]) || "us").toLowerCase();
 const POP_KEY = period => LANG === "ko" ? "bt_popular2_" + period : `bt_apple_${POP_CC}_${period}`;
 
 function loadPopular(period){
