@@ -19,7 +19,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
   if (!isbn && q.length < 2) return json({ error: "short_query" }, 400);
   if (isbn && !/^(\d{13}|\d{9}[\dX])$/.test(isbn)) return json({ error: "bad_isbn" }, 400);
 
-  const cacheKey = new Request(`https://booktrack-cache/en-book/${lang === "en" ? "" : lang + "/"}${isbn ? "isbn/" + isbn : "q/" + encodeURIComponent(q.toLowerCase())}?v=11`);
+  const cacheKey = new Request(`https://booktrack-cache/en-book/${lang === "en" ? "" : lang + "/"}${isbn ? "isbn/" + isbn : "q/" + encodeURIComponent(q.toLowerCase())}?v=12`);
   const cache = caches.default;
   const hit = await cache.match(cacheKey);
   if (hit) return hit;
@@ -42,7 +42,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
       .filter(b => isbn || !/^(untitled|tbc|to be confirmed)\b/i.test(b.title) && !/^(to be confirmed|tbc)\b/i.test(b.author));
     else failed.push(`google ${r.status}`);
   } catch (e) { failed.push(`google ${e.name}`); }
-  if (ndlP) items = mergeJa(items || [], (await ndlP) || []);
+  if (ndlP) items = mergeJa(items || [], (await ndlP) || [], q);
   // 2) 못 찾았거나 막혔으면 Open Library
   if (!items || !items.length) {
     if ((!items || !items.length) && !(isbn && (lang === "ja" || /^9784/.test(isbn)))) {   // 일본 책 바코드는 아래 NDL·openBD로(Open Library는 영어 자료라)
@@ -186,7 +186,7 @@ function fromNdl(x) {
   };
 }
 // 구글·NDL 목록을 번갈아 섞고, 같은 책(제목+지은이)은 ISBN 있는 쪽을 남긴다(표지는 서로 채움)
-function mergeJa(g, n) {
+function mergeJa(g, n, q) {
   const key = b => (b.title || "").normalize("NFKC").replace(/[\s:：・･,，.。\-―—()（）「」『』]/g, "").toLowerCase() + "|" + (b.author || "").replace(/[\s,、・]/g, "").split(/[,]/)[0];
   const out = [], at = new Map();
   for (let i = 0; i < Math.max(g.length, n.length); i++) for (const b of [g[i], n[i]]) {
@@ -197,8 +197,10 @@ function mergeJa(g, n) {
     if (!a.isbn && b.isbn) out[j] = { ...b, cover: b.cover || a.cover, summary: b.summary || a.summary, genre: b.genre || a.genre };
     else { a.cover = a.cover || b.cover; a.publisher = a.publisher || b.publisher; a.genre = a.genre || b.genre; }
   }
-  // ISBN 있는 책을 앞쪽으로(바코드처럼 종류·작가 소개까지 채워짐)
-  return out.sort((a, b) => (b.isbn ? 1 : 0) - (a.isbn ? 1 : 0)).slice(0, 15);
+  // 제목이 찾는 말과 같은 책 → ISBN 있는 책 순으로 앞에(ISBN이 있으면 바코드처럼 종류·작가 소개까지 채워짐)
+  const nq = String(q || "").normalize("NFKC").replace(/\s/g, "");
+  const rank = b => (b.title.normalize("NFKC").replace(/\s/g, "") === nq ? 4 : b.title.normalize("NFKC").replace(/\s/g, "").startsWith(nq) ? 2 : 0) + (b.isbn ? 1 : 0);
+  return out.map((b, i) => [b, i]).sort((x, y) => rank(y[0]) - rank(x[0]) || x[1] - y[1]).map(x => x[0]).slice(0, 15);
 }
 
 // 옛 책은 ISBN-10(4-06-203516-X)만 있어서 13자리로 바꾼다
