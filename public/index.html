@@ -3503,7 +3503,7 @@ function normalizeBook(x){
     status: ["want", "reading", "done"].includes(x.status) ? x.status : "reading", rec: !!x.rec,
     startedAt: x.startedAt || "", finishedAt: x.finishedAt || "",
     summary: String(x.summary || ""), authorBio: String(x.authorBio || ""),
-    authorBioUrl: /^https:\/\/(ko|en)\.(m\.)?wikipedia\.org\//.test(x.authorBioUrl || "") ? String(x.authorBioUrl) : "", feeling: String(x.feeling || ""),
+    authorBioUrl: /^https:\/\/(ko|en|ja)\.(m\.)?wikipedia\.org\//.test(x.authorBioUrl || "") ? String(x.authorBioUrl) : "", feeling: String(x.feeling || ""),
     quotes: Array.isArray(x.quotes) ? x.quotes.filter(q => q && q.text).map(q => ({id: String(q.id || newId()), text: String(q.text), page: q.page ? String(q.page) : "", createdAt: q.createdAt || "",
       ...(q.why ? {why: String(q.why).slice(0, 500), whyQ: String(q.whyQ || "").slice(0, 60)} : {}),
       ...(Array.isArray(q.notes) && q.notes.some(n => n && n.text) ? {notes: q.notes.filter(n => n && n.text).map(n => ({text: String(n.text).slice(0, 1000), at: n.at || ""}))} : {})})) : [],
