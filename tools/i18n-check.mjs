@@ -7,8 +7,8 @@ const html = fs.readFileSync(new URL("../public/index.html", import.meta.url), "
 const keys = new Set();
 const body = html.split("\n").filter(l => !/^\s*\/\//.test(l)).join("\n"); // 주석 줄은 빼고
 for(const m of body.matchAll(/\btr\("((?:[^"\\]|\\.)*)"/g)) keys.add(JSON.parse('"' + m[1] + '"'));
-// 언어: node tools/i18n-check.mjs [en|ja] (기본 en)
-const L = (process.argv.find(a => /^(en|ja)$/.test(a)) || "en"), U = L.toUpperCase();
+// 언어: node tools/i18n-check.mjs [en|ja|es|fr] (기본 en)
+const L = (process.argv.find(a => /^(en|ja|es|fr)$/.test(a)) || "en"), U = L.toUpperCase();
 const box = { window: {} };
 vm.runInNewContext(fs.readFileSync(new URL(`../public/i18n/${L}.js`, import.meta.url), "utf8"), box);
 const en = box.window["BT_I18N_" + U] || {};

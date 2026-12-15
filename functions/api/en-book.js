@@ -7,6 +7,8 @@
 // genre는 앱에 저장되는 한국어 값(소설·시·수필·인문·자기계발·어린이·만화)으로 바꿔 준다. 못 정하면 빈칸.
 // 일본어판(&lang=ja, 2026-12-16): 검색은 일본어 책(langRestrict=ja), 바코드는 Google Books + 국립국회도서관(NDL, 분류 번호 NDC로 종류)
 //   + openBD(출판사 자료, 책 소개·표지)를 함께 본다. 셋 다 키 없이(구글은 GOOGLE_BOOKS_KEY) 쓴다. Google이 막히면 검색은 NDL로.
+// 스페인어판·프랑스어판(&lang=es|fr, 2026-12-16): 검색은 그 언어 책(langRestrict) 먼저, 적으면 언어 제한 없이 더 받아 뒤에 붙인다.
+//   Open Library도 그 언어로 찾고, ISBN은 스페인(978-84)·프랑스(978-2) 판을 먼저 고른다.
 
 const TIMEOUT_MS = 8000;
 const UA = "Book612/1.0 (https://booktrack.pages.dev; personal reading log)";
@@ -15,7 +17,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
   const url = new URL(request.url);
   const isbn = String(url.searchParams.get("isbn") || "").replace(/[^0-9Xx]/g, "").toUpperCase();
   const q = String(url.searchParams.get("q") || "").replace(/\s+/g, " ").trim().slice(0, 80);
-  const lang = url.searchParams.get("lang") === "ja" ? "ja" : "en";
+  const lang = ["ja", "es", "fr"].includes(url.searchParams.get("lang")) ? url.searchParams.get("lang") : "en";
   if (!isbn && q.length < 2) return json({ error: "short_query" }, 400);
   if (isbn && !/^(\d{13}|\d{9}[\dX])$/.test(isbn)) return json({ error: "bad_isbn" }, 400);
 
@@ -41,12 +43,22 @@ export async function onRequestGet({ request, env, waitUntil }) {
       // 출판 전 자리만 잡아 둔 가짜 항목('Untitled KN', 'To Be Confirmed') 빼기
       .filter(b => isbn || !/^(untitled|tbc|to be confirmed)\b/i.test(b.title) && !/^(to be confirmed|tbc)\b/i.test(b.author));
     else failed.push(`google ${r.status}`);
+    // 스페인어·프랑스어 책이 적게 나오면 언어 제한 없이 한 번 더(영어 원서 등), 같은 책은 빼고 뒤에 붙인다
+    if (!isbn && (lang === "es" || lang === "fr") && items && items.length < 5) {
+      p.delete("langRestrict");
+      const r2 = await get(`https://www.googleapis.com/books/v1/volumes?${p}`);
+      if (r2.ok) {
+        const seen = new Set(items.map(b => b.isbn || b.title.toLowerCase()));
+        for (const b of ((await r2.json()).items || []).map(fromGoogle))
+          if (b.title && !/[가-힣ぁ-んァ-ン一-龥]/.test(b.title) && !seen.has(b.isbn || b.title.toLowerCase()) && items.length < 15) { seen.add(b.isbn || b.title.toLowerCase()); items.push(b); }
+      }
+    }
   } catch (e) { failed.push(`google ${e.name}`); }
   if (ndlP) items = mergeJa(items || [], (await ndlP) || [], q);
   // 2) 못 찾았거나 막혔으면 Open Library
   if (!items || !items.length) {
     if ((!items || !items.length) && !(isbn && (lang === "ja" || /^9784/.test(isbn)))) {   // 일본 책 바코드는 아래 NDL·openBD로(Open Library는 영어 자료라)
-      try { items = isbn ? await olIsbn(isbn) : await olSearch(q); }
+      try { items = isbn ? await olIsbn(isbn) : await olSearch(q, lang); }
       catch (e) { failed.push(`openlibrary ${e.name}`); }
     }
   }
@@ -140,8 +152,8 @@ async function olSummary(isbn) {
   return shorten(clean(text.split(/\n-{3,}|\(\[source\]/)[0].replace(/\[([^\]]+)\]\[\d+\]/g, "$1")), 900);
 }
 
-async function olSearch(q) {
-  const p = new URLSearchParams({ q, lang: "en", limit: "15", fields: "title,subtitle,author_name,publisher,first_publish_year,isbn,cover_i" });
+async function olSearch(q, lang = "en") {
+  const p = new URLSearchParams({ q, lang: lang === "ja" ? "en" : lang, limit: "15", fields: "title,subtitle,author_name,publisher,first_publish_year,isbn,cover_i" });
   const r = await get(`https://openlibrary.org/search.json?${p}`);
   if (!r.ok) throw new Error("ol " + r.status);
   return ((await r.json()).docs || []).filter(d => d.title).map(d => ({
@@ -150,7 +162,7 @@ async function olSearch(q) {
     publisher: "",   // 여러 판의 출판사가 섞여 와서 비워 둔다(ISBN으로 다시 찾을 때 채움)
     year: String(d.first_publish_year || ""),
     // 한 작품에 여러 나라 판의 ISBN이 섞여 오므로 영어권 판(978-0, 978-1)을 먼저 고른다
-    isbn: (d.isbn || []).find(x => /^978[01]\d{9}$/.test(x)) || (d.isbn || []).find(x => /^97[89]\d{10}$/.test(x)) || "",
+    isbn: (d.isbn || []).find(x => ({es: /^97884\d{8}$/, fr: /^9782\d{9}$/}[lang] || /^978[01]\d{9}$/).test(x)) || (d.isbn || []).find(x => /^978[01]\d{9}$/.test(x)) || (d.isbn || []).find(x => /^97[89]\d{10}$/.test(x)) || "",
     cover: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg` : "",
     summary: "",
     genre: "",

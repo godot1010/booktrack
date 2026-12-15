@@ -78,8 +78,8 @@ function isbnFrom(u) {
   return "";
 }
 const isManga = b => (b.genres || []).some(g => /マンガ|コミック|グラフィックノベル|Comics|Manga/i.test(g.name)) || /単話|@COMIC|コミカライズ|マガジン|週刊|月刊/.test(b.name || "");
-const isFiction = genres => (genres || []).some(g => !/non-?fiction/i.test(g.name) &&
-  /fiction|romance|romantic|myster|thriller|sleuth|fantasy|sci-fi|horror|suspense|crime|historical|literary|小説|文学|名作|ミステリー|ファンタジー|SF|ホラー|恋愛|時代/i.test(g.name));
+const isFiction = genres => (genres || []).some(g => !/non-?fiction|no ficción|essai|documents/i.test(g.name) &&
+  /fiction|romance|romantic|myster|thriller|sleuth|fantasy|sci-fi|horror|suspense|crime|historical|literary|novela|ficción|romántica|misterio|suspense|fantasía|ciencia ficción|terror|policiaca|histórica|roman|policier|fantastique|science-fiction|horreur|polar|小説|文学|名作|ミステリー|ファンタジー|SF|ホラー|恋愛|時代/i.test(g.name));
 
 const json = (obj, status = 200, headers = {}) => new Response(JSON.stringify(obj),
   { status, headers: { "content-type": "application/json; charset=utf-8", ...headers } });
