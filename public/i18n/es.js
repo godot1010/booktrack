@@ -179,7 +179,7 @@ window.BT_I18N_ES = {
   "문장을 천천히 읽어 주세요. 3분이 되면 저절로 멈춰요.": "Lee la frase despacio. La grabación se detiene sola a los 3 minutos.",
   "소리를 틀지 못했어요.": "No se pudo reproducir el sonido.",
   "녹음은 이 폰 안에만 저장돼요. 서버로 보내지 않아요.": "Las grabaciones se quedan en este teléfono. No se envía nada a ningún servidor.",
-  "{t}에서.": "De {t}.",
+  "{t}에서.": "Libro: {t}.",
   "이어서 듣기": "Escuchar seguidas",
   "읽어 주는 목소리": "Voz de lectura",
   "앞 문장": "Frase anterior",

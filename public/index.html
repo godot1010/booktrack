@@ -28,7 +28,7 @@
     L = OK[f] ? f : "en";   // ko·ja·es·fr은 그 언어, 나머지는 영어
   }
   window.BT_LANG = L;
-  if(L !== "ko") document.write('<script src="/i18n/' + L + '.js?v=11"><\/script>');
+  if(L !== "ko") document.write('<script src="/i18n/' + L + '.js?v=12"><\/script>');
   // 일본어판: 주아체에 없는 가나·한자를 비슷한 둥근 글꼴(Zen Maru Gothic)로
   if(L === "ja") document.write('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap">');
   // 영어판: 홈 화면에 추가할 때 쓰는 앱 설정(이름·설명)과 페이지 설명도 영어로
@@ -1859,12 +1859,15 @@ const spokenMarksEn = t => t.replace(/\s*\b(period|full stop)\b\s*/gi, ". ").rep
   .replace(/\s*\bnew (line|paragraph)\b\s*/gi, "\n").replace(/([.!?]\s+)([a-z])/g, (m, p, c) => p + c.toUpperCase())
   .replace(/^([a-z])/, c => c.toUpperCase()).replace(/ +$/, "");
 // 스페인어판: "punto", "coma", "signo de interrogación", "nueva línea"…
-const capSent = t => t.replace(/([.!?¡¿]\s+)(\p{Ll})/gu, (m, p, c) => p + c.toUpperCase()).replace(/^(\p{Ll})/u, c => c.toUpperCase()).replace(/ +$/, "");
-const spokenMarksEs = t => capSent(t.replace(/\s*\b(nueva línea|punto y aparte|nuevo párrafo)\b\s*/gi, "\n").replace(/\s*\b(signo de )?interrogación\b\s*/gi, "? ")
-  .replace(/\s*\b(signo de )?exclamación\b\s*/gi, "! ").replace(/\s*\bpunto y coma\b\s*/gi, "; ").replace(/\s*\b(punto y seguido|punto)\b\s*/gi, ". ").replace(/\s*\bcoma\b\s*/gi, ", "));
+const capSent = t => t.replace(/([.!?]\s+[¿¡]?)(\p{Ll})/gu, (m, p, c) => p + c.toUpperCase()).replace(/^([¿¡]?)(\p{Ll})/u, (m, p, c) => p + c.toUpperCase()).replace(/ +$/, "");
+const spokenMarksEs = t => capSent(t.replace(/\s*\b(nueva línea|punto y aparte|nuevo párrafo)\b\s*/gi, " ¶ ").replace(/\s*\b(signo de )?interrogación\b\s*/gi, "? ")
+  .replace(/\s*\b(signo de )?exclamación\b\s*/gi, "! ").replace(/\s*\bpunto y coma\b\s*/gi, "; ").replace(/\s*\b(punto y seguido|punto)\b\s*/gi, ". ").replace(/\s*\bcoma\b\s*/gi, ", ")
+  // 스페인어는 물음·느낌 문장 앞에 거꾸로 된 부호를 붙인다(qué tal? → ¿qué tal?)
+  .replace(/(^|[.!?¶]\s*)([^.!?¶¿¡]+?)([?!])/g, (m, a, body, p) => body.trim().startsWith(p === "?" ? "¿" : "¡") ? m : `${a}${p === "?" ? "¿" : "¡"}${body.trim()}${p}`)
+  .replace(/\s*¶\s*/g, "\n"));   // 줄 바꿈은 맨 끝에(앞 부호의 띄어쓰기 지우기에 먹히지 않게)
 // 프랑스어판: "point", "virgule", "point d'interrogation", "à la ligne"… (프랑스식으로 ? ! 앞을 띄운다)
-const spokenMarksFr = t => capSent(t.replace(/\s*(à la ligne|nouvelle ligne|nouveau paragraphe)\s*/gi, "\n").replace(/\s*\bpoint d['’]interrogation\b\s*/gi, " ? ")
-  .replace(/\s*\bpoint d['’]exclamation\b\s*/gi, " ! ").replace(/\s*\bpoint[- ]virgule\b\s*/gi, " ; ").replace(/\s*\bpoint\b\s*/gi, ". ").replace(/\s*\bvirgule\b\s*/gi, ", "));
+const spokenMarksFr = t => capSent(t.replace(/\s*(à la ligne|nouvelle ligne|nouveau paragraphe)\s*/gi, " ¶ ").replace(/\s*\bpoint d['’]interrogation\b\s*/gi, " ? ")
+  .replace(/\s*\bpoint d['’]exclamation\b\s*/gi, " ! ").replace(/\s*\bpoint[- ]virgule\b\s*/gi, " ; ").replace(/\s*\bpoint\b\s*/gi, ". ").replace(/\s*\bvirgule\b\s*/gi, ", ").replace(/\s*¶\s*/g, "\n"));
 function stopDictation(){ if(voiceRec){ const r = voiceRec; voiceRec = null; try { r.stop(); } catch {} } }
 // 창을 닫거나 화면을 옮길 때: 받아쓰기·녹음·이어서 듣기를 모두 끈다
 function stopVoice(){ stopDictation(); stopRecord(); stopListen(); }
@@ -3074,7 +3077,7 @@ function openQuoteShare(b, q){
     try { await navigator.clipboard.writeText(text); toast(tr("글을 복사했어요. 카톡에 붙여 넣으면 돼요")); }
     catch { prompt(tr("이 글을 복사해 주세요"), text); }
   };
-  $("#qs-img").onclick = () => sendCardImage($("#qs-canvas"), `${tr("Book612-문장-")}${new Date().toISOString().slice(0, 10)}.png`, () => m.hidden = true);
+  $("#qs-img").onclick = () => sendCardImage($("#qs-canvas"), `${tr("Book612-문장-")}${new Date().toLocaleDateString("sv")}.png`   /* 폰 날짜 그대로(YYYY-MM-DD) */, () => m.hidden = true);
 
 }
 
