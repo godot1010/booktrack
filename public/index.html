@@ -16,22 +16,24 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <script>
-// 화면 언어 정하기: ① 주소의 ?lang=ko|en(시험용) ② 조종사 화면 🌐에서 고른 언어(bt_lang) ③ 폰 언어(한국어면 한국어, 그 밖은 영어).
+// 화면 언어 정하기: ① 주소의 ?lang=ko|en|ja(시험용) ② 조종사 화면 🌐에서 고른 언어(bt_lang) ③ 폰 언어(한국어·일본어면 그 말, 그 밖은 영어).
 // 한국어면 번역표를 받지 않는다.
 (function(){
-  var OK = {ko: 1, en: 1}, L = "";
+  var OK = {ko: 1, en: 1, ja: 1}, L = "";
   try { var q = new URLSearchParams(location.search).get("lang"); if(OK[q]) L = q; } catch(e){}
   if(!L) try { var saved = localStorage.getItem("bt_lang"); if(OK[saved]) L = saved; } catch(e){}
   if(!L){
     var langs = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || "ko"]);
-    L = /^ko/i.test(langs[0] || "ko") ? "ko" : "en";
+    L = /^ko/i.test(langs[0] || "ko") ? "ko" : /^ja/i.test(langs[0]) ? "ja" : "en";
   }
   window.BT_LANG = L;
-  if(L !== "ko") document.write('<script src="/i18n/' + L + '.js?v=7"><\/script>');
+  if(L !== "ko") document.write('<script src="/i18n/' + L + '.js?v=8"><\/script>');
+  // 일본어판: 주아체에 없는 가나·한자를 비슷한 둥근 글꼴(Zen Maru Gothic)로
+  if(L === "ja") document.write('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap">');
   // 영어판: 홈 화면에 추가할 때 쓰는 앱 설정(이름·설명)과 페이지 설명도 영어로
   if(L !== "ko"){
     var m = document.querySelector('link[rel="manifest"]'); if(m) m.href = "manifest-" + L + ".json";
-    var dsc = document.querySelector('meta[name="description"]'); if(dsc) dsc.content = "A reading log for the books you read and the lines that stay with you.";
+    var dsc = document.querySelector('meta[name="description"]'); if(dsc) dsc.content = L === "ja" ? "読んだ本と、心に残った言葉を集めておく読書記録アプリ。" : "A reading log for the books you read and the lines that stay with you.";
   }
 })();
 </script>
@@ -77,7 +79,7 @@ svg{display:block;flex:none}
 /* ── 머리: 로고 */
 .head{display:flex;align-items:center;gap:8px;padding-block:14px 8px}
 .brand{display:flex;align-items:center;gap:7px;border:0;background:none;padding:0;color:var(--text)}
-.brand .word{font-family:Jua,var(--font);font-size:25px;font-weight:400;letter-spacing:0;line-height:1;padding-top:2px}
+.brand .word{font-family:Jua,"Zen Maru Gothic",var(--font);font-size:25px;font-weight:400;letter-spacing:0;line-height:1;padding-top:2px}
 .brand .word b{font-weight:400;color:var(--gold)}.brand .word i{font-style:normal;font-size:.56em}
 .logo-lockup{display:block;height:auto;max-width:100%;margin:0 auto 6px}
 /* 로고 움직임: 별이 깜빡이고, 장미가 피었다 진다(8초). '움직임 줄이기'를 켠 폰은 멈춘 그림(활짝 핀 장미) */
@@ -168,7 +170,7 @@ svg{display:block;flex:none}
 .ranks{display:flex;flex-direction:column}
 .rank-row{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;padding:9px 0;text-align:left;border-bottom:1px solid var(--line)}
 .rank-row:last-child{border-bottom:0}
-.rank-row .no{width:22px;flex:none;text-align:center;font-family:Jua,var(--font);font-size:19px;font-weight:400;color:var(--text-3)}
+.rank-row .no{width:22px;flex:none;text-align:center;font-family:Jua,"Zen Maru Gothic",var(--font);font-size:19px;font-weight:400;color:var(--text-3)}
 .rank-row .no.top{color:var(--gold)}
 .rank-row .t{min-width:0;flex:1;display:flex;flex-direction:column;gap:1px}
 .rank-row h3{font-size:15px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -178,10 +180,10 @@ svg{display:block;flex:none}
 .more-btn{width:100%;margin-top:10px}
 /* 사업가: 나의 별 지도 (올해 기록) */
 .year-strip{display:flex;align-items:center;gap:14px;width:100%;text-align:left;border:0;background:var(--night);color:#fdf3dc;border-radius:20px;padding:16px 16px}
-.year-strip .big{font-family:Jua,var(--font);font-size:26px;font-weight:400;color:#f6c453;line-height:1}
+.year-strip .big{font-family:Jua,"Zen Maru Gothic",var(--font);font-size:26px;font-weight:400;color:#f6c453;line-height:1}
 .year-strip .t{flex:1;font-size:13.5px;color:rgba(253,243,220,.8);line-height:1.5}
 /* 어린왕자 인물 카드: 남색 밤하늘 칸 (여우·왕), 조종사 안내, 술 주정뱅이 오류 */
-.dedi{font-family:Jua,var(--font);font-size:17px;color:var(--gold);text-align:center;margin:2px 0 -2px}
+.dedi{font-family:Jua,"Zen Maru Gothic",var(--font);font-size:17px;color:var(--gold);text-align:center;margin:2px 0 -2px}
 .night-card{background:var(--night);color:#fdf3dc;border-radius:20px;padding:16px;display:flex;gap:14px;align-items:flex-start}
 .night-card .pic{flex:none;width:44px;height:44px;border-radius:14px;background:rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center}
 .night-card .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
@@ -254,7 +256,7 @@ svg{display:block;flex:none}
 .shelf-bar{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;font-size:13px;color:var(--text-3)}
 .sort{appearance:none;-webkit-appearance:none;border:1px solid var(--line-2);background:var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238a8597' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center;
   border-radius:999px;padding:6px 28px 6px 12px;font-size:13px;font-weight:600;color:var(--text-2)}
-.year-head{display:flex;align-items:baseline;gap:6px;font-family:Jua,var(--font);font-size:20px;color:var(--text);margin:26px 0 12px}
+.year-head{display:flex;align-items:baseline;gap:6px;font-family:Jua,"Zen Maru Gothic",var(--font);font-size:20px;color:var(--text);margin:26px 0 12px}
 .year-head:first-of-type{margin-top:4px}
 .year-head small{font-family:var(--font);font-size:12.5px;color:var(--text-3)}
 /* 맨 위로: 많이 내려가면 오른쪽 아래에 별 단추 */
@@ -541,7 +543,7 @@ nav.bottom .nv:active svg{transform:scale(.9)}
 .story .skip{position:absolute;top:14px;right:18px;border:0;background:none;color:rgba(253,243,220,.7);font-size:14px;padding:6px}
 .story svg.scene{display:block;width:100%;height:auto}
 .story .txt{padding:6px 26px 0;text-align:center;min-height:132px}
-.story h2{font-family:Jua,var(--font);font-weight:400;font-size:26px;line-height:1.35;margin:4px 0 10px;color:#fdf3dc}
+.story h2{font-family:Jua,"Zen Maru Gothic",var(--font);font-weight:400;font-size:26px;line-height:1.35;margin:4px 0 10px;color:#fdf3dc}
 .story p{font-size:15px;line-height:1.75;color:rgba(253,243,220,.8)}
 .story .foot{display:flex;align-items:center;justify-content:space-between;padding:18px 24px 28px}
 .story .dots{display:flex;gap:6px}.story .dots i{width:7px;height:7px;border-radius:50%;background:rgba(253,243,220,.3);transition:width .2s}
@@ -712,7 +714,7 @@ nav.bottom .nv:active svg{transform:scale(.9)}
 .celebrate{position:fixed;inset:0;z-index:55;display:flex;align-items:center;justify-content:center;background:rgba(20,26,51,.35);padding:20px}
 .celebrate .card{background:var(--night);color:#fdf3dc;border-radius:26px;padding:18px 22px 20px;text-align:center;width:min(300px,100%);box-shadow:0 20px 50px -20px rgba(0,0,0,.6)}
 .celebrate svg{display:block;width:150px;height:130px;margin:0 auto;overflow:visible}
-.celebrate b{display:block;font-family:Jua,var(--font);font-weight:400;font-size:22px;margin-top:4px}
+.celebrate b{display:block;font-family:Jua,"Zen Maru Gothic",var(--font);font-weight:400;font-size:22px;margin-top:4px}
 .celebrate span{display:block;font-size:13px;color:rgba(253,243,220,.75);margin-top:4px;line-height:1.55}
 /* ⑨ 기다리는 동안 한마디 */
 .waiting{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;padding:26px 0;color:var(--text-2);font-size:14px}
@@ -778,8 +780,10 @@ nav.bottom .nv:active svg{transform:scale(.9)}
 // - 바뀌는 숫자·이름은 tr("{n}권 남았어요", {n})처럼 {이름} 자리로 넣는다.
 // - 번역표는 public/i18n/<언어>.js (열쇠 = 한국어 원문). 표에 없는 글자는 한국어로 나온다(빠진 곳: 콘솔에서 [...I18N_MISSING]).
 // - 책 데이터(종류·상태 등)는 한국어 그대로 저장하고, 보여 줄 때만 tr(값)으로 바꾼다. 백업 형식은 그대로.
-const LANG = window.BT_LANG === "en" ? "en" : "ko";
-const I18N = LANG === "en" ? (window.BT_I18N_EN || {}) : {};
+const LANG = ["en", "ja"].includes(window.BT_LANG) ? window.BT_LANG : "ko";
+const I18N = LANG === "ko" ? {} : (window["BT_I18N_" + LANG.toUpperCase()] || {});
+const LOCALE = {ko: "ko-KR", en: "en-US", ja: "ja-JP"}[LANG];
+const KANA_KANJI = t => /[ぁ-んァ-ン一-龥]/.test(String(t || ""));
 const I18N_MISSING = new Set();
 function tr(ko, vars){
   let s = ko;
@@ -903,11 +907,11 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const newId = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 const nowIso = () => new Date().toISOString();
 const fmtDate = iso => { if(!iso) return ""; const d = new Date(iso);
-  if(LANG !== "ko") return d.toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
+  if(LANG !== "ko") return d.toLocaleDateString(LOCALE, {month: "short", day: "numeric", year: "numeric"});
   return `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,"0")}.${String(d.getDate()).padStart(2,"0")}`; };
 // 책 제목 묶음: 한국어는 『제목』, 영어는 제목 그대로(겹낫표는 영어에서 낯설다)
-const bkT = t => LANG === "ko" ? `『${t}』` : t;
-const fmtMonthDay = iso => { const d = new Date(iso); return LANG === "ko" ? `${d.getMonth()+1}월 ${d.getDate()}일` : d.toLocaleDateString("en-US", {month: "short", day: "numeric"}); };
+const bkT = t => LANG === "en" ? t : `『${t}』`;   // 한국어·일본어는 겹낫표
+const fmtMonthDay = iso => { const d = new Date(iso); return LANG === "ko" ? `${d.getMonth()+1}월 ${d.getDate()}일` : d.toLocaleDateString(LOCALE, {month: "short", day: "numeric"}); };
 const findBook = id => books.find(b => b.id === id);
 const allQuotes = () => books.flatMap(b => b.quotes.map(q => ({...q, b})));
 
@@ -1124,7 +1128,7 @@ function homeView(){
 
   const phase = skyPhase(now.getHours());
   return `<div class="sky sky-${phase}">${skyArt(phase)}${head}
-  <p class="date">${LANG === "ko" ? `${now.getMonth()+1}월 ${now.getDate()}일 ${WEEKDAYS[now.getDay()]}요일` : now.toLocaleDateString("en-US", {weekday: "long", month: "long", day: "numeric"})}<small>· ${SKY_WORD[phase]}</small></p></div>
+  <p class="date">${LANG === "ko" ? `${now.getMonth()+1}월 ${now.getDate()}일 ${WEEKDAYS[now.getDay()]}요일` : now.toLocaleDateString(LOCALE, {weekday: "long", month: "long", day: "numeric"})}<small>· ${SKY_WORD[phase]}</small></p></div>
   ${todayCard()}
   ${roseCard()}
   ${letterCard()}
@@ -1699,7 +1703,7 @@ let listen = null, listenWake = null;
 const listenSpeed = () => { try { const v = +localStorage.getItem("bt_listen_speed"); return LISTEN_SPEEDS.includes(v) ? v : 1; } catch { return 1; } };
 const sleepMs = ms => new Promise(r => setTimeout(r, ms));
 // 앱 언어에 맞는 목소리(한국어판 ko, 영어판 en). 폰 안에 든 목소리를 먼저 고른다
-const SPEECH_LANG = LANG === "ko" ? "ko-KR" : "en-US";
+const SPEECH_LANG = LOCALE;
 function koVoice(){
   try { const vs = speechSynthesis.getVoices(), re = new RegExp("^" + LANG, "i");
     return vs.find(v => re.test(v.lang) && v.localService) || vs.find(v => re.test(v.lang)) || null; }
@@ -1769,7 +1773,7 @@ function drawListen(){
   m.innerHTML = `<div class="sheet listen-sheet" role="dialog" aria-modal="true" aria-label="${tr("이어서 듣기")}">
     <div class="ls-top"><span>${tr("이어서 듣기")}${L.title ? " · " + esc(L.title) : ""}</span><span class="num">${L.i + 1} / ${L.list.length}</span></div>
     <p class="ls-q"><span class="ul">${esc(q.text)}</span></p>
-    <span class="ls-src">${bkT(esc(q.b.title))}${LANG === "ko" ? " " : " · "}${esc(q.b.author)}${q.page ? ` · ${esc(fmtPos(q.page, q.b.format))}` : ""}<br>
+    <span class="ls-src">${bkT(esc(q.b.title))}${LANG === "en" ? " · " : " "}${esc(q.b.author)}${q.page ? ` · ${esc(fmtPos(q.page, q.b.format))}` : ""}<br>
       <span class="ls-who${v ? " me" : ""}">${v ? tr("내 목소리") : tr("읽어 주는 목소리")}</span></span>
     <div class="ls-ctl">
       <button type="button" id="ls-prev" aria-label="${tr("앞 문장")}"${L.i ? "" : " disabled"}>${svg('<path d="M6 5v14M19 5l-10 7 10 7z"/>', 20, 2)}</button>
@@ -1824,8 +1828,12 @@ const VOICE_OK = !!SpeechRec;
 const ICON_MIC = svg('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>', 18);
 let voiceRec = null;
 // "마침표", "줄 바꿈"처럼 말한 문장 부호를 기호로
-const spokenMarks = t => LANG !== "ko" ? spokenMarksEn(t) : t.replace(/\s*마침표\s*/g, ". ").replace(/\s*쉼표\s*/g, ", ").replace(/\s*물음표\s*/g, "? ")
+const spokenMarks = t => LANG === "ja" ? spokenMarksJa(t) : LANG !== "ko" ? spokenMarksEn(t) : t.replace(/\s*마침표\s*/g, ". ").replace(/\s*쉼표\s*/g, ", ").replace(/\s*물음표\s*/g, "? ")
   .replace(/\s*느낌표\s*/g, "! ").replace(/\s*줄\s?바꿈\s*/g, "\n").replace(/ +$/, "");
+// 일본어판: "句点(くてん)"·"読点"·"改行"… (말소리 인식이 글자 사이를 띄우면 붙인다)
+const spokenMarksJa = t => t.replace(/\s*(句点|くてん|まる)\s*/g, "。").replace(/\s*(読点|とうてん)\s*/g, "、")
+  .replace(/\s*(疑問符|はてな)\s*/g, "？").replace(/\s*(感嘆符|びっくり)\s*/g, "！").replace(/\s*(改行|かいぎょう)\s*/g, "\n")
+  .replace(/([^\x00-\x7F])\s+(?=[^\x00-\x7F])/g, "$1");
 // 영어판: "period", "comma", "new line"… (안드로이드 크롬은 기호를 스스로 넣기도 해서 둘 다 받는다)
 const spokenMarksEn = t => t.replace(/\s*\b(period|full stop)\b\s*/gi, ". ").replace(/\s*\bcomma\b\s*/gi, ", ")
   .replace(/\s*\bquestion mark\b\s*/gi, "? ").replace(/\s*\bexclamation (mark|point)\b\s*/gi, "! ")
@@ -1897,7 +1905,7 @@ function loadScript(src, globalName = "Tesseract"){
 function getOcrWorker(){
   if(!ocrWorkerP) ocrWorkerP = (async () => {
     await loadScript(TESS_URL);
-    return Tesseract.createWorker(LANG === "ko" ? "kor" : "eng", 1, {logger: m => ocrLog && ocrLog(m)}); // 영어판은 영어 자료(약 4MB → 받는 건 한 번)
+    return Tesseract.createWorker({ko: "kor", ja: "jpn", en: "eng"}[LANG], 1, {logger: m => ocrLog && ocrLog(m)}); // 영어판은 영어 자료(약 4MB → 받는 건 한 번)
   })().catch(e => { ocrWorkerP = null; throw e; });
   return ocrWorkerP;
 }
@@ -1930,7 +1938,10 @@ function isbnFromText(text){
 // 인식 결과 다듬기: 줄바꿈을 이어 붙이고, '행 복 은'처럼 글자마다 띄운 곳을 붙인다
 function cleanOcr(text){
   // 영어: 줄 끝에서 하이픈으로 나뉜 낱말을 붙인다(exam-\nple → example)
-  if(LANG !== "ko") text = String(text).replace(/([a-z])-\s*\n\s*([a-z])/g, "$1$2");
+  if(LANG === "en") text = String(text).replace(/([a-z])-\s*\n\s*([a-z])/g, "$1$2");
+  // 일본어: 줄과 글자 사이에 띄어쓰기가 없다. 인식기가 글자마다 띄운 것도 붙인다(로마자 낱말 사이는 그대로)
+  if(LANG === "ja") return String(text).split("\n").map(l => l.trim()).filter(Boolean).join("")
+    .replace(/([^\x00-\x7F]) +(?=[^\x00-\x7F])/g, "$1").replace(/([^\x00-\x7F]) +(?=[\x21-\x7E])|([\x21-\x7E]) +(?=[^\x00-\x7F])/g, (m, a, b) => (a || b)).trim();
   return String(text).split("\n").map(l => l.trim()).filter(Boolean).join(" ")
     .replace(/\s+/g, " ")
     .replace(/(^|\s)((?:[가-힣] ){2,}[가-힣])(?=\s|$)/g, (_, pre, run) => pre + run.replace(/ /g, ""))
@@ -2253,7 +2264,7 @@ function scanResultView(){
 function scanResultBody(){
   const s = scanState;
   if(s.status === "loading") return waiting("scan");
-  if(s.status === "dup") return `<div class="found"><p>${LANG === "ko" ? `『${esc(s.book.title)}』${josa(s.book.title, "은", "는")} ${tr("이미 정원에 있어요.")}` : `${esc(s.book.title)} · ${tr("이미 정원에 있어요.")}`}</p>
+  if(s.status === "dup") return `<div class="found"><p>${LANG === "ko" ? `『${esc(s.book.title)}』${josa(s.book.title, "은", "는")} ${tr("이미 정원에 있어요.")}` : `${bkT(esc(s.book.title))} · ${tr("이미 정원에 있어요.")}`}</p>
     <div class="two"><button class="btn ghost" type="button" data-scanagain>${tr("다른 책 찍기")}</button><button class="btn" type="button" data-open="${esc(s.book.id)}">${tr("책 보러 가기")}</button></div></div>`;
   if(s.status === "error") return `<div class="found">${oops(esc(s.message))}
     <div class="two"><button class="btn ghost" type="button" data-scanagain>${tr("다시 찍기")}</button><button class="btn" type="button" data-manual-isbn>${tr("제목으로 찾기")}</button></div></div>`;
@@ -2277,22 +2288,26 @@ function scanResultBody(){
 // 영어판이라도 한국 책(ISBN 978-89·979-11)과 한글 검색어는 카카오로 찾는다(Open Library에는 한국 책이 거의 없다)
 const KO_ISBN = isbn => /^(97889|97911)/.test(String(isbn));
 const HAS_HANGUL = t => /[가-힣]/.test(String(t || ""));
-const bookApi = isbn => LANG === "ko" || KO_ISBN(isbn) ? `/api/book?isbn=${isbn}` : `/api/en-book?isbn=${isbn}`;
-const searchApi = q => LANG === "ko" || HAS_HANGUL(q) ? `/api/search?q=${encodeURIComponent(q)}` : `/api/en-book?q=${encodeURIComponent(q)}`;
+// 일본어판은 /api/en-book?…&lang=ja (일본어 책: Google Books + 국립국회도서관 + openBD)
+const EN_LANG = LANG === "ja" ? "&lang=ja" : "";
+const bookApi = isbn => LANG === "ko" || KO_ISBN(isbn) ? `/api/book?isbn=${isbn}` : `/api/en-book?isbn=${isbn}${EN_LANG}`;
+const searchApi = q => LANG === "ko" || HAS_HANGUL(q) ? `/api/search?q=${encodeURIComponent(q)}` : `/api/en-book?q=${encodeURIComponent(q)}${EN_LANG}`;
 // 한국어판에서 외국 책: 카카오에는 외국 책이 많이 빠져 있다.
 // 바코드 — 한국 책 번호가 아닌데 카카오에 없으면 영어 책 찾기(Google Books·Open Library)로 다시.
 async function bookFetch(isbn){
   const r = await fetch(bookApi(isbn));
-  if(LANG === "ko" && !KO_ISBN(isbn) && !r.ok){
+  if(LANG !== "en" && !KO_ISBN(isbn) && !r.ok && !(LANG === "ja" && /^9784/.test(isbn))){
     try { const r2 = await fetch(`/api/en-book?isbn=${isbn}`); if(r2.ok) return r2; } catch {}
   }
   return r;
 }
 // 제목 — 한국어판에서 한글 없이 영어로만 찾으면 영어 원서 결과와 카카오 결과를 번갈아 섞는다(같은 책은 한 번만).
+// 일본어판에서 가나·한자 없이 로마자로만 찾으면 영어 원서와 일본어 책을 섞는다.
 async function searchFetch(q){
-  if(LANG !== "ko" || HAS_HANGUL(q) || !/[a-z]/i.test(q)) return fetch(searchApi(q));
+  const mixKo = LANG === "ko" && !HAS_HANGUL(q) && /[a-z]/i.test(q), mixJa = LANG === "ja" && !HAS_HANGUL(q) && !KANA_KANJI(q) && /[a-z]/i.test(q);
+  if(!mixKo && !mixJa) return fetch(searchApi(q));
   const get = u => fetch(u).then(r => r.ok ? r.json() : {items: []}).then(d => d.items || []).catch(() => null);
-  const [ko, en] = await Promise.all([get(`/api/search?q=${encodeURIComponent(q)}`), get(`/api/en-book?q=${encodeURIComponent(q)}`)]);
+  const [ko, en] = await Promise.all([get(mixJa ? `/api/en-book?q=${encodeURIComponent(q)}&lang=ja` : `/api/search?q=${encodeURIComponent(q)}`), get(`/api/en-book?q=${encodeURIComponent(q)}`)]);
   if(!ko && !en) return {ok: false, json: async () => ({})};
   const items = [], seen = new Set();
   for(let i = 0; i < Math.max(ko?.length || 0, en?.length || 0); i++){
@@ -2311,11 +2326,11 @@ async function fetchAuthorBio(author, title){
   if(!author) return null;
   try {
     const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 4000);
-    const r = await fetch(`/api/author?name=${encodeURIComponent(author)}&title=${encodeURIComponent(title || "")}${LANG === "ko" || HAS_HANGUL(author) ? "" : "&lang=" + LANG}`, {signal: ctl.signal});   // 한글 이름이면 한국어 위키백과
+    const r = await fetch(`/api/author?name=${encodeURIComponent(author)}&title=${encodeURIComponent(title || "")}${LANG === "ko" || HAS_HANGUL(author) ? "" : "&lang=" + LANG}`, {signal: ctl.signal});   // 한글 이름이면 한국어 위키백과(일본어판 로마자 이름은 서버가 영어→일본어 문서로)
     clearTimeout(t);
     if(!r.ok) return null;
     const d = await r.json();
-    return d.bio ? {bio: d.bio, url: /^https:\/\/(ko|en)\.(m\.)?wikipedia\.org\//.test(d.url || "") ? d.url : ""} : null;
+    return d.bio ? {bio: d.bio, url: /^https:\/\/(ko|en|ja)\.(m\.)?wikipedia\.org\//.test(d.url || "") ? d.url : ""} : null;
   } catch { return null; }
 }
 
@@ -2854,7 +2869,7 @@ function openFoxPick(){
       <span class="spark s1">✦</span><span class="spark s2">✦</span><span class="spark s3">✦</span>
       <p class="fox-q"><span class="ul">${esc(q.text)}</span></p>
       ${q.why ? `<span class="fox-why">${tr("그때 나는 이렇게 답했어요")}<br>“${esc(q.why)}”</span>` : ""}
-      <span class="fox-src">${bkT(esc(q.b.title))}${LANG === "ko" ? " " : " · "}${esc(q.b.author)}${q.page ? ` · ${esc(fmtPos(q.page, q.b.format))}` : ""}${q.createdAt ? `<br>${tr("{d}에 길들인 문장", {d: fmtDate(q.createdAt)})}` : ""}</span>
+      <span class="fox-src">${bkT(esc(q.b.title))}${LANG === "en" ? " · " : " "}${esc(q.b.author)}${q.page ? ` · ${esc(fmtPos(q.page, q.b.format))}` : ""}${q.createdAt ? `<br>${tr("{d}에 길들인 문장", {d: fmtDate(q.createdAt)})}` : ""}</span>
     </div>
     <button class="linkbtn fox-send" type="button" id="fox-send">${ICON_SHARE}${tr("이 문장 친구에게 보내기")}</button>
     <div class="two"><button class="btn ghost" type="button" id="fox-again">${all.length > 1 ? tr("다른 문장") : tr("닫기")}</button><button class="btn" type="button" id="fox-open">${tr("책 보러 가기")}</button></div>
@@ -2878,7 +2893,7 @@ function meView(){
   <div class="logbook">
     <div class="goal-row"><span class="pic">${PIC_CROWN}</span>
       <span class="g"><span class="tag">${tr("왕의 명령 · {y}년", {y: year})}</span>
-        ${goal ? `<b class="num">${doneYear.length} / ${LANG === "ko" ? tr("{n}권", {n: goal}) : goal}<small>· ${doneYear.length >= goal ? tr("명령을 다 지켰어요!") : tr("{n}권 남았어요", {n: goal - doneYear.length})}</small></b><span class="goal-bar"><i style="width:${pct}%"></i></span>`
+        ${goal ? `<b class="num">${doneYear.length} / ${LANG === "en" ? goal : tr("{n}권", {n: goal})}<small>· ${doneYear.length >= goal ? tr("명령을 다 지켰어요!") : tr("{n}권 남았어요", {n: goal - doneYear.length})}</small></b><span class="goal-bar"><i style="width:${pct}%"></i></span>`
           : `<b class="num">${tr("{n}권 읽었어요", {n: doneYear.length})}</b><span class="sub">${tr("올해 목표를 정해 보세요")}</span>`}</span>
       <button class="lk" type="button" data-goal>${goal ? tr("바꾸기") : tr("정하기")}</button></div>
     <div class="mini-stats">
@@ -2896,14 +2911,14 @@ function meView(){
   </section>
   <section class="section"><div class="list">
     <button class="row-card" type="button" data-story>${titleIcon("nav-me", 28)}<span class="t"><h3>${tr("첫 만남 이야기 다시 보기")}</h3><span class="by">${tr("사막에 내린 조종사와 책 씨앗 이야기")}</span></span></button>
-    <div class="row-card lang-row">${ICON_GLOBE}<span class="t"><h3>${LANG === "ko" ? "언어 · Language" : "Language · 언어"}</h3><span class="by">${tr("폰 언어에 맞춰 저절로 골라요")}</span></span>
-      <span class="seg lang-seg" role="group" aria-label="Language"><button type="button" data-setlang="ko" aria-pressed="${LANG === "ko"}" lang="ko">한국어</button><button type="button" data-setlang="en" aria-pressed="${LANG === "en"}" lang="en">English</button></span></div>
+    <div class="row-card lang-row">${ICON_GLOBE}<span class="t"><h3>${{ko: "언어 · Language", ja: "言語 · Language"}[LANG] || "Language · 언어"}</h3><span class="by">${tr("폰 언어에 맞춰 저절로 골라요")}</span></span>
+      <span class="seg lang-seg" role="group" aria-label="Language"><button type="button" data-setlang="ko" aria-pressed="${LANG === "ko"}" lang="ko">한국어</button><button type="button" data-setlang="en" aria-pressed="${LANG === "en"}" lang="en">English</button><button type="button" data-setlang="ja" aria-pressed="${LANG === "ja"}" lang="ja">日本語</button></span></div>
     <a class="row-card" href="${HOWTO_URL}" target="_blank" rel="noopener">${HOWTO_ICON}<span class="t"><h3>${tr("사용법 영상 보기")}</h3><span class="by">${tr("1분짜리 8편 · 유튜브에서 천천히 따라 해요")}</span></span></a>
     <div class="panel backup"><strong>${tr("기록 지키기 · 백업")}</strong>
       <p>${tr("기록은 이 폰 안에만 있어요(서버로 보내지 않아요). 앱을 지우거나 폰을 바꾸기 전에 백업 파일을 만들어 카톡 나에게 보내기나 드라이브에 두세요.")}</p>
       <div class="two"><button class="btn sm" type="button" data-export>${tr("백업 저장")}</button><button class="btn sm line" type="button" data-import>${tr("불러오기")}</button></div>
       <span class="last">${(() => { try { const d = localStorage.getItem("bt_last_backup"); return d ? `${tr("마지막 백업")} ${fmtDate(d)}` : tr("아직 백업한 적이 없어요"); } catch { return ""; } })()}</span></div>
-    <p class="hint" style="text-align:center;font-size:12.5px"><a href="privacy${LANG === "ko" ? "" : "#en"}" style="color:inherit">${tr("개인정보처리방침")}</a> ${tr("· 문의 godot.book612@gmail.com")}</p>
+    <p class="hint" style="text-align:center;font-size:12.5px"><a href="privacy${LANG === "ko" ? "" : "#" + LANG}" style="color:inherit">${tr("개인정보처리방침")}</a> ${tr("· 문의 godot.book612@gmail.com")}</p>
   </div></section>`;
 }
 
@@ -2927,8 +2942,8 @@ const GLOBE_SVG = `<svg class="lb-globe" width="20" height="20" viewBox="0 0 24 
 function langButton(){
   return `<div class="lang-wrap"><button class="lang-btn" type="button" data-langmenu aria-haspopup="true" aria-label="Language / 언어">
     ${LB_STARS.map(([l, t, sz, d]) => `<span class="lb-star" style="left:${l}%;top:${t}%;width:${sz}px;height:${sz}px;animation-delay:${d}s"></span>`).join("")}
-    ${GLOBE_SVG}<span class="lb-code">${LANG === "ko" ? "KO" : "EN"}</span></button>
-    <div class="lang-menu" hidden>${[["ko", "한국어"], ["en", "English"]].map(([c, l]) =>
+    ${GLOBE_SVG}<span class="lb-code">${LANG.toUpperCase()}</span></button>
+    <div class="lang-menu" hidden>${[["ko", "한국어"], ["en", "English"], ["ja", "日本語"]].map(([c, l]) =>
       `<button type="button" lang="${c}" data-setlang="${c}" aria-pressed="${LANG === c}">${l}${LANG === c ? "<span>✓</span>" : ""}</button>`).join("")}</div></div>`;
 }
 function setLang(l){
@@ -2980,7 +2995,7 @@ function openShare(b){
   };
   $("#share-go").onclick = async () => {
     const d = shareData(), url = shareUrl(d);
-    const text = `${tr("어린 시절의 {w}에게", {w: d.w || tr("친구")})}\n\n${bkT(d.t)}${d.a ? (LANG === "ko" ? " " : " · ") + d.a : ""}${d.q ? `\n\n“${d.q}”` : ""}\n\n${tr("Book612에서 보낸 책 카드예요.")}`;
+    const text = `${tr("어린 시절의 {w}에게", {w: d.w || tr("친구")})}\n\n${bkT(d.t)}${d.a ? (LANG === "en" ? " · " : " ") + d.a : ""}${d.q ? `\n\n“${d.q}”` : ""}\n\n${tr("Book612에서 보낸 책 카드예요.")}`;
     if(inAppNotice()) return;
     if(navigator.share){
       try { await navigator.share({title: bkT(d.t), text, url}); m.hidden = true; return; }
@@ -3025,7 +3040,7 @@ function openQuoteShare(b, q){
   $("#qs-text").onclick = async () => {
     if(inAppNotice()) return;
     const o = qsOpts();
-    const text = `${o.to ? `${tr("어린 시절의 {w}에게", {w: o.to})}\n\n` : ""}“${q.text}”\n\n${bkT(b.title)}${b.author ? (LANG === "ko" ? " " : " · ") + b.author : ""}${o.pos ? " · " + o.pos : ""}${o.why ? `\n\n${tr("그때 나는 이렇게 생각했어요.")}\n${q.why}` : ""}\n\n${tr("Book612에 길들여 둔 문장이에요.")}`;
+    const text = `${o.to ? `${tr("어린 시절의 {w}에게", {w: o.to})}\n\n` : ""}“${q.text}”\n\n${bkT(b.title)}${b.author ? (LANG === "en" ? " · " : " ") + b.author : ""}${o.pos ? " · " + o.pos : ""}${o.why ? `\n\n${tr("그때 나는 이렇게 생각했어요.")}\n${q.why}` : ""}\n\n${tr("Book612에 길들여 둔 문장이에요.")}`;
     if(navigator.share){
       try { await navigator.share({text}); m.hidden = true; return; }
       catch(e){ if(e.name === "AbortError") return; }
@@ -3053,7 +3068,8 @@ function wrapText(ctx, text, maxW){
       if(line) lines.push(line);
       line = "";
       for(const ch of word){
-        if(ctx.measureText(line + ch).width > maxW && line){ lines.push(line); line = ""; }
+        // 일본어·한국어 줄 머리에 오면 안 되는 문장 부호(、。」…)는 앞줄 끝에 붙인다
+        if(ctx.measureText(line + ch).width > maxW && line && !/[、。，．,.」』）)！？!?ー…]/.test(ch)){ lines.push(line); line = ""; }
         line += ch;
       }
     }
@@ -3068,7 +3084,7 @@ function drawQuoteCard(c, o){
   // 위: 헌사 또는 작은 이름표
   ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
   let top = 150;
-  if(o.to){ ctx.font = `54px Jua,${FONT}`; ctx.fillStyle = "#f6c453"; ctx.fillText(tr("어린 시절의 {w}에게", {w: o.to}), W / 2, top); top += 40; }
+  if(o.to){ ctx.font = `54px Jua,"Zen Maru Gothic",${FONT}`; ctx.fillStyle = "#f6c453"; ctx.fillText(tr("어린 시절의 {w}에게", {w: o.to}), W / 2, top); top += 40; }
   else { ctx.font = `600 32px ${FONT}`; ctx.fillStyle = "rgba(253,243,220,.6)"; ctx.fillText(tr("길들인 문장"), W / 2, top - 20); }
   const bottomTop = H - 300;
   // 문장: 들어갈 때까지 글자를 줄인다
@@ -3127,9 +3143,9 @@ function cardLogo(ctx, W, H){
   // B와 612는 금색, ook는 작게
   ctx.textAlign = "left";
   const parts = [["B", 50, "#f6c453"], ["ook", 30, "rgba(253,243,220,.8)"], ["612", 50, "#f6c453"]];
-  const widths = parts.map(([t, s]) => (ctx.font = `${s}px Jua,${CARD_FONT}`, ctx.measureText(t).width));
+  const widths = parts.map(([t, s]) => (ctx.font = `${s}px Jua,"Zen Maru Gothic",${CARD_FONT}`, ctx.measureText(t).width));
   let lx = W / 2 - widths.reduce((a, v) => a + v, 0) / 2;
-  parts.forEach(([t, s, col], i) => { ctx.font = `${s}px Jua,${CARD_FONT}`; ctx.fillStyle = col; ctx.fillText(t, lx, H - 70); lx += widths[i]; });
+  parts.forEach(([t, s, col], i) => { ctx.font = `${s}px Jua,"Zen Maru Gothic",${CARD_FONT}`; ctx.fillStyle = col; ctx.fillText(t, lx, H - 70); lx += widths[i]; });
   ctx.textAlign = "center";
 }
 // 줄 수를 넘으면 마지막 줄 끝을 '…'로
@@ -3145,7 +3161,7 @@ function drawBookCard(c, d, coverImg){
   cardSky(ctx, W, H, d.t + (d.q || ""));
   ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
   let y = 120;
-  ctx.font = `52px Jua,${CARD_FONT}`; ctx.fillStyle = "#f6c453"; ctx.fillText(tr("어린 시절의 {w}에게", {w: d.w || tr("친구")}), W / 2, y);
+  ctx.font = `52px Jua,"Zen Maru Gothic",${CARD_FONT}`; ctx.fillStyle = "#f6c453"; ctx.fillText(tr("어린 시절의 {w}에게", {w: d.w || tr("친구")}), W / 2, y);
   y += 40;
   // 표지: 사진이 있으면 사진, 없으면 그린 표지
   const cw = 300, ch = 436, cx = W / 2 - cw / 2;
@@ -3259,7 +3275,7 @@ function shareUrl(d){
   const bytes = new TextEncoder().encode(JSON.stringify(clean));
   let bin = ""; bytes.forEach(x => bin += String.fromCharCode(x));
   const b64 = btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-  return `${location.origin}/${LANG === "ko" ? "s" : "s-" + LANG}#${b64}`;   // 영어판은 /s-en(미리보기 글도 영어)
+  return `${location.origin}/${LANG === "ko" ? "s" : "s-" + LANG}#${b64}`;   // 영어판은 /s-en, 일본어판은 /s-ja(미리보기 글도 그 말로)
 }
 
 // 미리보기 카드 (받는 쪽 s.html과 같은 내용)
@@ -3278,13 +3294,14 @@ function shareCardHtml(d){
 // ───────────────────────── 요즘 많이 읽는 책 (도서관 인기 대출 순위) ─────────────────────────
 // 서버(/api/popular)가 도서관 정보나루에서 받아 6시간씩 저장한 순위를 가져온다.
 // 폰에도 6시간 저장해 두어 홈을 열 때마다 기다리지 않게 한다. 못 가져오면 이 칸은 숨긴다.
-let popularPeriod = "week";
+let popularPeriod = LANG === "ja" ? "month" : "week";   // 일본어판은 '무료 인기'(만화 뺀 명작)만
 const popular = {week: null, month: null};       // {start, end, items}
 const popularState = {week: "idle", month: "idle"}; // idle | loading | ok | error
 const POP_TTL = 6 * 3600e3;
 // 영어판은 애플 북스 나라별 순위(/api/apple-books): 'week' 칸 = 유료 인기, 'month' 칸 = 무료 인기. 폰 저장 이름도 따로.
 // 나라는 폰의 영어 설정 지역(en-GB → gb, en-AU → au). 영어 설정이 없거나 지역이 없으면 미국(한국어 폰에서 영어판을 골라도 미국 순위).
-const POP_CC = ((((navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ""])
+// 일본어판은 일본(jp). 일본 유료 순위는 거의 다 만화라서 서버가 만화를 빼고, 앱은 무료 순위만 보여 준다.
+const POP_CC = LANG === "ja" ? "jp" : ((((navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ""])
   .find(l => /^en-[a-z]{2}$/i.test(l)) || "").split("-")[1]) || "us").toLowerCase();
 const POP_KEY = period => LANG === "ko" ? "bt_popular2_" + period : `bt_apple_${POP_CC}_${period}`;
 
@@ -3316,7 +3333,7 @@ function showPopular(){
   if(page) page.innerHTML = popularBox(20);
 }
 
-const popSeg = () => `<div class="mini-seg" role="group" aria-label="${tr("기간")}">
+const popSeg = () => LANG === "ja" ? "" : `<div class="mini-seg" role="group" aria-label="${tr("기간")}">
   <button type="button" data-pop="week" aria-pressed="${popularPeriod === "week"}">${LANG === "ko" ? tr("주간") : "Top paid"}</button>
   <button type="button" data-pop="month" aria-pressed="${popularPeriod === "month"}">${LANG === "ko" ? tr("월간") : "Top free"}</button></div>`;
 
@@ -3339,12 +3356,12 @@ function popularBox(n){
       <span class="t"><h3>${esc(it.title)}</h3><span class="by">${esc([it.author, it.publisher].filter(Boolean).join(" · "))}</span></span>
       ${mineIsbn.has(it.isbn) || mineTitle.has(titleKey(it.title)) ? `<span class="mine">${tr("정원에 있음")}</span>` : ""}</button>`).join("")}</div>
     ${n < d.items.length ? `<button class="btn ghost more-btn" type="button" data-go="#/popular/${popularPeriod}">${tr("더 보기 ({n}위까지)", {n: d.items.length})}</button>` : ""}
-    <p class="src-note">${d.kind === "apple" ? `${d.chart === "free" ? "Top free" : "Top paid"} books today · Apple Books (${String(d.cc).toUpperCase()})` : d.kind === "bestseller" ? `${popularPeriod === "month" ? tr("이번 달") : tr("이번 주")} ${tr("많이 팔린 책 · 예스24 베스트셀러(국내도서)")}` : `${tr("전국 공공도서관에서 많이 빌린 책 ·")} ${short(d.start)}~${short(d.end)} ${tr("· 도서관 정보나루")}`}</p>`;
+    <p class="src-note">${d.kind === "apple" ? (LANG === "ja" && d.cc === "jp" ? "今日の無料ランキング（マンガを除く）· Apple Books（日本）" : `${d.chart === "free" ? "Top free" : "Top paid"} books today · Apple Books (${String(d.cc).toUpperCase()})`) : d.kind === "bestseller" ? `${popularPeriod === "month" ? tr("이번 달") : tr("이번 주")} ${tr("많이 팔린 책 · 예스24 베스트셀러(국내도서)")}` : `${tr("전국 공공도서관에서 많이 빌린 책 ·")} ${short(d.start)}~${short(d.end)} ${tr("· 도서관 정보나루")}`}</p>`;
 }
 
 function popularView(){
   return `<div class="topbar"><button class="back" type="button" data-back aria-label="${tr("뒤로")}">${ICON_BACK}</button><h1>${tr("다른 별에서는")}</h1>${popSeg()}</div>
-  <p class="page-sub" style="margin:0 0 10px">${PIC_TRAIN}${LANG === "ko" ? tr("요즘 서점에서 많이 팔리는 책") : "What's popular on Apple Books today"}</p>
+  <p class="page-sub" style="margin:0 0 10px">${PIC_TRAIN}${LANG === "ko" ? tr("요즘 서점에서 많이 팔리는 책") : LANG === "ja" ? "Apple Books で今日よく読まれている本" : "What's popular on Apple Books today"}</p>
   <div id="popular-page" style="margin-top:6px">${popularBox(20)}</div>`;
 }
 

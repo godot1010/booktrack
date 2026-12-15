@@ -3,7 +3,7 @@
 // '사진으로 보내기' 카드에 표지를 넣으려고, 우리 서버가 표지를 받아 같은 주소에서 돌려준다.
 // 아무 주소나 받아 주면 남이 통로로 쓸 수 있어서, 앱이 쓰는 표지 서버만 허락하고 사진만 돌려준다.
 // 영어판: Google Books(books.google.com) · Open Library(covers.openlibrary.org → archive.org로 넘겨줌) · 애플 북스 순위(mzstatic.com)
-const OK_HOST = /(^|\.)(kakaocdn\.net|daumcdn\.net|nl\.go\.kr|archive\.org)$|^image\.(aladin\.co\.kr|yes24\.com)$|^books\.google\.com$|^books\.googleusercontent\.com$|^covers\.openlibrary\.org$|^[a-z0-9-]+\.mzstatic\.com$/;
+const OK_HOST = /(^|\.)(kakaocdn\.net|daumcdn\.net|nl\.go\.kr|archive\.org)$|^image\.(aladin\.co\.kr|yes24\.com)$|^books\.google\.com$|^books\.googleusercontent\.com$|^covers\.openlibrary\.org$|^cover\.openbd\.jp$|^[a-z0-9-]+\.mzstatic\.com$/;
 const MAX_BYTES = 2_000_000;
 
 export async function onRequestGet({ request, waitUntil }) {

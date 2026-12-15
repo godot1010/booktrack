@@ -1,6 +1,7 @@
 // Book612 영어판 베스트셀러: /api/apple-books?chart=paid|free&cc=us
 // 애플 공식 홍보용 순위(Apple Marketing Tools RSS, 키 없음)에서 애플 북스 나라별 '유료 인기'·'무료 인기' 20권을 가져온다.
 // (뉴욕타임스 API는 2026-12 새 가입을 닫아서 못 씀.) 나라(cc)는 폰 언어의 지역(en-GB → gb), 모르면 미국(us).
+// 일본(cc=jp, 일본어판 2026-12-16)은 순위가 거의 다 만화라서 100권을 받아 만화·잡지를 빼고 20권(유료는 거의 안 남아 앱은 무료만 씀).
 // 6시간 저장해서 모든 사용자에게 나눠 준다. 대답 모양은 한국어판 /api/popular와 같다.
 
 const CACHE_HOURS = 6;
@@ -11,7 +12,7 @@ export async function onRequestGet({ request, waitUntil }) {
   const chart = url.searchParams.get("chart") === "free" ? "free" : "paid";
   let cc = (url.searchParams.get("cc") || "us").toLowerCase();
   if (!/^[a-z]{2}$/.test(cc)) cc = "us";
-  const cacheKey = new Request(`https://booktrack-cache/apple-books/${cc}/${chart}?v=1`);
+  const cacheKey = new Request(`https://booktrack-cache/apple-books/${cc}/${chart}?v=2`);
   // 마지막으로 잘 받은 순위(7일 보관): 애플 서버가 가끔 실패해서, 그때는 이것을 대신 보여 준다
   const lastKey = new Request(`https://booktrack-cache/apple-books-last/${cc}/${chart}?v=1`);
   const cache = caches.default;
@@ -29,7 +30,7 @@ export async function onRequestGet({ request, waitUntil }) {
   if (!feed && cc !== "us") { feed = await getFeed("us", chart, errs); usedCc = "us"; }
   if (!feed) return json({ error: "apple_fail", detail: errs }, 502);
 
-  const items = feed.results.slice(0, SIZE).map((b, i) => ({
+  const items = feed.results.filter(b => usedCc !== "jp" || !isManga(b)).slice(0, SIZE).map((b, i) => ({
     rank: i + 1,
     title: clean(b.name),
     author: clean(b.artistName),
@@ -39,7 +40,7 @@ export async function onRequestGet({ request, waitUntil }) {
     summary: "",
     genre: isFiction(b.genres) ? "소설" : "",
   })).filter(x => x.title);
-  if (items.length < 5) return json({ error: "too_few", n: items.length }, 502);
+  if (items.length < (usedCc === "jp" ? 2 : 5)) return json({ error: "too_few", n: items.length }, 502);
 
   const hours = usedCc === cc ? CACHE_HOURS : 1;
   const body = { chart, cc: usedCc, kind: "apple", date: feed.updated || "", items };
@@ -53,7 +54,7 @@ export async function onRequestGet({ request, waitUntil }) {
 async function getFeed(cc, chart, errs) {
   for (let t = 0; t < 2; t++) {
     try {
-      const r = await fetch(`https://rss.marketingtools.apple.com/api/v2/${cc}/books/top-${chart}/${SIZE}/books.json`,
+      const r = await fetch(`https://rss.marketingtools.apple.com/api/v2/${cc}/books/top-${chart}/${cc === "jp" ? 100 : SIZE}/books.json`,
         { signal: AbortSignal.timeout(8000), headers: { accept: "application/json", "user-agent": "Mozilla/5.0 (compatible; Book612/1.0)" } });
       if (!r.ok) { errs.push(cc + ":" + r.status); continue; }
       const d = await r.json();
@@ -76,8 +77,9 @@ function isbnFrom(u) {
   }
   return "";
 }
+const isManga = b => (b.genres || []).some(g => /マンガ|コミック|グラフィックノベル|Comics|Manga/i.test(g.name)) || /単話|@COMIC|コミカライズ|マガジン|週刊|月刊/.test(b.name || "");
 const isFiction = genres => (genres || []).some(g => !/non-?fiction/i.test(g.name) &&
-  /fiction|romance|romantic|myster|thriller|sleuth|fantasy|sci-fi|horror|suspense|crime|historical|literary/i.test(g.name));
+  /fiction|romance|romantic|myster|thriller|sleuth|fantasy|sci-fi|horror|suspense|crime|historical|literary|小説|文学|名作|ミステリー|ファンタジー|SF|ホラー|恋愛|時代/i.test(g.name));
 
 const json = (obj, status = 200, headers = {}) => new Response(JSON.stringify(obj),
   { status, headers: { "content-type": "application/json; charset=utf-8", ...headers } });

@@ -86,7 +86,9 @@ function read(){
 const d = read();
 const app = document.getElementById("app");
 // 영어판 앱이 보낸 카드는 영어로(링크 주소가 /s-en, 또는 카드 안 l:"en"). 옛 링크는 한국어 그대로
-const EN = location.pathname.startsWith("/s-en") || (d && d.l === "en");
+// 일본어판 앱이 보낸 카드는 일본어로(/s-ja 또는 l:"ja")
+const JA = location.pathname.startsWith("/s-ja") || (d && d.l === "ja");
+const EN = !JA && (location.pathname.startsWith("/s-en") || (d && d.l === "en"));
 const EN_TXT = {"책 카드를 열 수 없어요.<br>받은 링크가 잘리지 않았는지 확인해 주세요.": "This book card can't be opened.<br>Please check that the link wasn't cut off.",
   "Book612 둘러보기": "Take a look at Book612", "Book612 책 카드": "Book612 book card",
   "지금 읽고 있어요": "Reading it now", "다 읽었어요": "Finished it", "읽고 싶은 책이에요": "Want to read it",
@@ -95,20 +97,29 @@ const EN_TXT = {"책 카드를 열 수 없어요.<br>받은 링크가 잘리지 
   "나도 나의 별에 독서 기록 남기기": "Keep my own reading log on my planet",
   "Book612는 읽은 책과 길들인 문장을 모아 두는 독서 기록장이에요.<br>어린왕자의 작은 별처럼, 나만의 책 별을 가꿔 보세요.": "Book612 is a reading log for the books you read and the lines you tame.<br>Tend your own little planet of books.",
   "소설": "Fiction", "시": "Poetry", "수필": "Essays", "인문": "Humanities", "자기계발": "Self-help", "어린이": "Children", "만화": "Comics", "기타": "Other"};
-const T = k => EN && EN_TXT[k] || k;
+const JA_TXT = {"책 카드를 열 수 없어요.<br>받은 링크가 잘리지 않았는지 확인해 주세요.": "本のカードを開けませんでした。<br>リンクが途中で切れていないか確かめてください。",
+  "Book612 둘러보기": "Book612 をのぞいてみる", "Book612 책 카드": "Book612 本のカード",
+  "지금 읽고 있어요": "いま読んでいます", "다 읽었어요": "読み終えました", "읽고 싶은 책이에요": "読みたい本です",
+  "이 책을 추천해요": "この本、おすすめです", "이 책을 읽고 있어요": "この本を読んでいます", "이 책을 다 읽었어요": "この本を読み終えました", "이 책이 읽고 싶어요": "この本が読みたいです",
+  "추천하고 싶은 책": "おすすめの本", "보낸 사람의 느낌": "送った人の感想", "길들인 문장": "なついた言葉", "친구": "友だち",
+  "나도 나의 별에 독서 기록 남기기": "わたしも自分の星に読書記録をつける",
+  "Book612는 읽은 책과 길들인 문장을 모아 두는 독서 기록장이에요.<br>어린왕자의 작은 별처럼, 나만의 책 별을 가꿔 보세요.": "Book612 は、読んだ本となついた言葉を集めておく読書記録帳です。<br>小さな星を育てるように、自分だけの本の星を育ててみてください。",
+  "소설": "小説", "시": "詩", "수필": "エッセイ", "인문": "人文", "자기계발": "自己啓発", "어린이": "児童書", "만화": "マンガ", "기타": "その他"};
+const T = k => (JA ? JA_TXT[k] : EN && EN_TXT[k]) || k;
 if(EN) document.documentElement.lang = "en";
-const HOME = EN ? "/?lang=en" : "/";
+if(JA) document.documentElement.lang = "ja";
+const HOME = JA ? "/?lang=ja" : EN ? "/?lang=en" : "/";
 if(!d){
   app.innerHTML = `${BRAND}<p class="oops">${T("책 카드를 열 수 없어요.<br>받은 링크가 잘리지 않았는지 확인해 주세요.")}</p>
     <a class="cta" href="${HOME}">${T("Book612 둘러보기")}</a>`;
 } else {
-  document.title = EN ? `${d.t} — Book612 book card` : `『${d.t}』 — Book612 책 카드`;
+  document.title = EN ? `${d.t} — Book612 book card` : `『${d.t}』 — ${T("Book612 책 카드")}`;
   // 표지 사진은 책 정보 서비스(카카오, 국립중앙도서관, 알라딘 이미지) 주소일 때만 보여 준다
-  const okCover = /^https:\/\/([a-z0-9-]+\.)*(kakaocdn\.net|nl\.go\.kr)\//.test(d.c || "") || /^https:\/\/image\.(aladin\.co\.kr|yes24\.com)\//.test(d.c || "") || /^https:\/\/(books\.google\.com|covers\.openlibrary\.org)\//.test(d.c || "") || /^https:\/\/[a-z0-9-]+\.mzstatic\.com\//.test(d.c || "");
+  const okCover = /^https:\/\/([a-z0-9-]+\.)*(kakaocdn\.net|nl\.go\.kr)\//.test(d.c || "") || /^https:\/\/image\.(aladin\.co\.kr|yes24\.com)\//.test(d.c || "") || /^https:\/\/(books\.google\.com|covers\.openlibrary\.org|cover\.openbd\.jp)\//.test(d.c || "") || /^https:\/\/[a-z0-9-]+\.mzstatic\.com\//.test(d.c || "");
   const state = T(["지금 읽고 있어요", "다 읽었어요", "읽고 싶은 책이에요"][d.s] || "지금 읽고 있어요");
   const who = esc(String(d.w || T("친구")).slice(0, 12));
   app.innerHTML = `${BRAND}
-    <p class="dedi">${EN ? `To ${who}, when you were a child` : `어린 시절의 ${who}에게`}</p>
+    <p class="dedi">${EN ? `To ${who}, when you were a child` : JA ? `子どもだった頃の${who}へ` : `어린 시절의 ${who}에게`}</p>
     <h1>${T(d.r ? "이 책을 추천해요" : ["이 책을 읽고 있어요", "이 책을 다 읽었어요", "이 책이 읽고 싶어요"][d.s] || "이 책을 읽고 있어요")}</h1>
     <article class="card">
       ${d.r ? `<span class="rec">${T("추천하고 싶은 책")}</span>` : ""}
