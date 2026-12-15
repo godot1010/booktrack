@@ -549,3 +549,13 @@ booktrack-mockup.html      # 2단계 화면 시안 (배포 안 함)
   요령: 애셋 라이브러리에 여러 장을 한꺼번에 올리면 올라간 순서대로 섞여 붙음 → 등록정보에서 빼고, 라이브러리에서 1→6 순서로 골라 '등록정보에 연결'.
   첫 만남 마지막 장 일본어 제목 「私の言葉、<br>なつかせてくれる？」(줄바꿈, 미리보기만). 형 "누르고" → 게시 개요에서 **검토 제출**(빠른 검사 후 자동 전송). 유튜브 채널 '언어 추가'(원본 한국어 → 일본어)로 이름·설명 번역 게시(글 원본 `store-assets/youtube/채널-설명.md` 맨 아래).
   유튜브 한국어 채널 설명도 '출시 준비 중' → 구글 플레이 주소 + '한국어 · 영어 · 일본어로 쓸 수 있어요'로 고쳐 게시(형 "바꿔").
+- **2026-12-16 스페인어판·프랑스어판**(미리보기, 형 "스페인어와 프랑스어 만들자"). 일본어판과 같은 틀: 번역표 `public/i18n/es.js`·`fr.js`(영어표를 바탕으로 487줄, 점검 `node tools/i18n-check.mjs es|fr`), 폰 첫 언어가 es·fr이면 그 말(그 밖은 영어).
+  용어: 길들인 문장 = Frases domesticadas / Phrases apprivoisées, 장미정원 = Jardín de rosas / Roseraie(메뉴는 Jardín/Jardin), 씨앗 심기 = Sembrar / Semer, 조종사 = Piloto / Pilote,
+  그림 상자 제목 'Dibuja una oveja / Dessine un mouton'(원작 문장 그대로는 안 씀), 헌사 'Para {w}, cuando eras niño' / 'À {w}, quand tu étais petit'.
+  서양 글 방식(『』 없음, ' · ', 목표 숫자만)은 `WEST`(en·es·fr). 숫자 1 뒤 단수형은 `SINGULAR` 표(낱말 뒤 쉼표·마침표 무시). 언어 고르기 칸은 다섯 개라 3칸 격자, 홈 지구본 목록에 Español·Français.
+  책 찾기 `/api/en-book?lang=es|fr`: 구글 langRestrict, 5권 미만이면 언어 제한 없이 더 받아 뒤에 붙임, Open Library도 그 언어·그 나라 ISBN(978-84 / 978-2) 먼저. 작가 소개 `/api/author?lang=es|fr`(그 언어 위키백과, 못 찾으면 영어 위키백과로 사람을 가려 그 언어 문서).
+  순위: 애플 북스 나라 = 폰 지역(es-MX → mx 등), 없으면 스페인(es)·프랑스(fr). 멕시코(mx)는 애플 순위가 없어 미국으로 돌아감, 캐나다(ca)는 영어 순위.
+  받아쓰기 부호(punto·coma… / point·virgule·à la ligne…), 글자 인식 tesseract spa·fra(줄 끝 하이픈 붙임). 공유 `/s-es`·`/s-fr`(`functions/s-es.js`·`s-fr.js`), 받는 화면 두 언어, `manifest-es.json`·`manifest-fr.json`, 개인정보처리방침 `#es`·`#fr`. 서비스 워커 v33.
+  고친 것(모든 언어): 편지 카드 제목 줄이 길면 우표 그림과 겹침 → 오른쪽 여백.
+  시험: 로컬에서 가상 책 3권으로 17개 화면·창 8개, 한국어 남은 글자 0(언어 단추 이름만)·오류 0·320px 넘침 0. 미리보기에서 프랑스어 제목 찾기 『L'étranger』 → 지은이·출판사·소개·종류·프랑스어 위키 작가 소개 자동, /s-fr 받는 화면, 서버(es·fr 책 찾기·작가·순위) 확인.
+  **실제 스페인어·프랑스어 받아쓰기·읽어 주기 목소리는 폰에서 확인할 것.** 스토어 등록정보·스크린샷은 아직.
