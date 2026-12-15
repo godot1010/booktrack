@@ -64,6 +64,8 @@
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);font-size:15px;line-height:1.55;letter-spacing:-0.01em;
   padding:env(safe-area-inset-top,0px) 20px 0;-webkit-tap-highlight-color:transparent;word-break:keep-all}
+/* 일본어: 띄어쓰기가 없어서 keep-all이면 문장 전체가 한 낱말이 되어 넘친다. 글자마다 줄을 바꾸고, 、。」 같은 부호는 줄 머리에 안 오게 */
+html:lang(ja) body{word-break:normal;line-break:strict;letter-spacing:0}
 .app{max-width:480px;margin:0 auto;padding-block:4px 120px}
 button,input,textarea,select{font:inherit;color:inherit;letter-spacing:inherit}
 button{cursor:pointer}
@@ -1413,7 +1415,7 @@ function todayCard(){
 // 정렬: 최근 담은 순(다 읽음 칸은 다 읽은 날 순) / 제목 가나다순 / 지은이순. 마지막 고른 것을 기억
 const SORTS = [["recent", tr("최근 담은 순")], ["title", tr("제목 가나다순")], ["author", tr("지은이순")]];
 let shelfSort = (() => { try { const v = localStorage.getItem("bt_shelf_sort"); return SORTS.some(x => x[0] === v) ? v : "recent"; } catch { return "recent"; } })();
-const ko = (a, b) => a.localeCompare(b, "ko");
+const ko = (a, b) => a.localeCompare(b, LANG);   // 가나다·ABC·あいう 순(앱 언어 기준)
 function sortBooks(list){
   if(shelfSort === "title") return list.sort((a, b) => ko(a.title, b.title));
   if(shelfSort === "author") return list.sort((a, b) => ko(a.author || "ㅎㅎ", b.author || "ㅎㅎ") || ko(a.title, b.title));
@@ -1713,7 +1715,9 @@ function koVoice(){
 function speakText(L, text, token){
   return new Promise(res => {
     if(!TTS_OK) return res();
-    const parts = (String(text).match(/[^.!?。…\n]+[.!?。…」』”"']*/g) || [String(text)]).map(x => x.trim()).filter(Boolean);
+    // 아주 짧은 조각(제목이 。로 끝나 '…から。'만 남는 경우 등)은 앞 조각에 붙여 한 번에 읽는다
+    const parts = (String(text).match(/[^.!?。…\n]+[.!?。…」』”"']*/g) || [String(text)]).map(x => x.trim()).filter(Boolean)
+      .reduce((a, x) => (a.length && x.length <= 4 ? a[a.length - 1] += x : a.push(x), a), []);
     let k = 0;
     const next = () => {
       if(listen !== L || L.token !== token || k >= parts.length) return res();
@@ -2264,7 +2268,7 @@ function scanResultView(){
 function scanResultBody(){
   const s = scanState;
   if(s.status === "loading") return waiting("scan");
-  if(s.status === "dup") return `<div class="found"><p>${LANG === "ko" ? `『${esc(s.book.title)}』${josa(s.book.title, "은", "는")} ${tr("이미 정원에 있어요.")}` : `${bkT(esc(s.book.title))} · ${tr("이미 정원에 있어요.")}`}</p>
+  if(s.status === "dup") return `<div class="found"><p>${LANG === "ko" ? `『${esc(s.book.title)}』${josa(s.book.title, "은", "는")} ${tr("이미 정원에 있어요.")}` : LANG === "ja" ? `${bkT(esc(s.book.title))}は${tr("이미 정원에 있어요.")}` : `${bkT(esc(s.book.title))} · ${tr("이미 정원에 있어요.")}`}</p>
     <div class="two"><button class="btn ghost" type="button" data-scanagain>${tr("다른 책 찍기")}</button><button class="btn" type="button" data-open="${esc(s.book.id)}">${tr("책 보러 가기")}</button></div></div>`;
   if(s.status === "error") return `<div class="found">${oops(esc(s.message))}
     <div class="two"><button class="btn ghost" type="button" data-scanagain>${tr("다시 찍기")}</button><button class="btn" type="button" data-manual-isbn>${tr("제목으로 찾기")}</button></div></div>`;
