@@ -219,6 +219,7 @@ window.BT_I18N_EN = {
   "제목으로 찾기": "Search by title",
   "전자책·오디오북도": "E-books & audiobooks too",
   "씨앗 심기": "Plant a seed",
+  "한 뼘(15~20cm) 떨어져서, 빛이 번쩍이지 않게 살짝 기울여 주세요": "Hold it a hand's width away (6–8 in) and tilt slightly to avoid glare",
   "상인의 주판처럼 빠르게, 바코드를 네모에 비춰 주세요": "Quick as the merchant's abacus: hold the barcode in the box",
   "카메라를 켜는 중…": "Starting camera…",
   "잘 안 읽히네요": "Having trouble?",
