@@ -27,7 +27,7 @@
     L = /^ko/i.test(langs[0] || "ko") ? "ko" : /^ja/i.test(langs[0]) ? "ja" : "en";
   }
   window.BT_LANG = L;
-  if(L !== "ko") document.write('<script src="/i18n/' + L + '.js?v=8"><\/script>');
+  if(L !== "ko") document.write('<script src="/i18n/' + L + '.js?v=9"><\/script>');
   // 일본어판: 주아체에 없는 가나·한자를 비슷한 둥근 글꼴(Zen Maru Gothic)로
   if(L === "ja") document.write('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap">');
   // 영어판: 홈 화면에 추가할 때 쓰는 앱 설정(이름·설명)과 페이지 설명도 영어로
