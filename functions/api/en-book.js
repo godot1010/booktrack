@@ -19,13 +19,15 @@ export async function onRequestGet({ request, env, waitUntil }) {
   if (!isbn && q.length < 2) return json({ error: "short_query" }, 400);
   if (isbn && !/^(\d{13}|\d{9}[\dX])$/.test(isbn)) return json({ error: "bad_isbn" }, 400);
 
-  const cacheKey = new Request(`https://booktrack-cache/en-book/${lang === "en" ? "" : lang + "/"}${isbn ? "isbn/" + isbn : "q/" + encodeURIComponent(q.toLowerCase())}?v=10`);
+  const cacheKey = new Request(`https://booktrack-cache/en-book/${lang === "en" ? "" : lang + "/"}${isbn ? "isbn/" + isbn : "q/" + encodeURIComponent(q.toLowerCase())}?v=11`);
   const cache = caches.default;
   const hit = await cache.match(cacheKey);
   if (hit) return hit;
 
   const key = env.GOOGLE_BOOKS_KEY || "";
   let items = null, failed = [];
+  // 일본어판 제목 찾기: 구글 결과에는 ISBN·출판사가 빠진 일본 책이 많아서 국립국회도서관 결과를 같이 받아 합친다
+  const ndlP = lang === "ja" && !isbn ? ndlSearch(q).catch(e => { failed.push(`ndl ${e.name}`); return null; }) : null;
   // 1) Google Books
   try {
     const gq = isbn ? `isbn:${isbn}` : q;
@@ -40,11 +42,9 @@ export async function onRequestGet({ request, env, waitUntil }) {
       .filter(b => isbn || !/^(untitled|tbc|to be confirmed)\b/i.test(b.title) && !/^(to be confirmed|tbc)\b/i.test(b.author));
     else failed.push(`google ${r.status}`);
   } catch (e) { failed.push(`google ${e.name}`); }
-  // 2) 못 찾았거나 막혔으면 Open Library (일본어판 검색은 국립국회도서관)
+  if (ndlP) items = mergeJa(items || [], (await ndlP) || []);
+  // 2) 못 찾았거나 막혔으면 Open Library
   if (!items || !items.length) {
-    if (lang === "ja" && !isbn) {
-      try { items = await ndlSearch(q); } catch (e) { failed.push(`ndl ${e.name}`); }
-    }
     if ((!items || !items.length) && !(isbn && (lang === "ja" || /^9784/.test(isbn)))) {   // 일본 책 바코드는 아래 NDL·openBD로(Open Library는 영어 자료라)
       try { items = isbn ? await olIsbn(isbn) : await olSearch(q); }
       catch (e) { failed.push(`openlibrary ${e.name}`); }
@@ -185,6 +185,22 @@ function fromNdl(x) {
     genre: genreFromNdc(tag(x, /<dc:subject xsi:type="dcndl:NDC\d*">([^<]+)</)),
   };
 }
+// 구글·NDL 목록을 번갈아 섞고, 같은 책(제목+지은이)은 ISBN 있는 쪽을 남긴다(표지는 서로 채움)
+function mergeJa(g, n) {
+  const key = b => (b.title || "").normalize("NFKC").replace(/[\s:：・･,，.。\-―—()（）「」『』]/g, "").toLowerCase() + "|" + (b.author || "").replace(/[\s,、・]/g, "").split(/[,]/)[0];
+  const out = [], at = new Map();
+  for (let i = 0; i < Math.max(g.length, n.length); i++) for (const b of [g[i], n[i]]) {
+    if (!b) continue;
+    const k = key(b), j = at.get(k);
+    if (j === undefined) { at.set(k, out.length); out.push(b); continue; }
+    const a = out[j];
+    if (!a.isbn && b.isbn) out[j] = { ...b, cover: b.cover || a.cover, summary: b.summary || a.summary, genre: b.genre || a.genre };
+    else { a.cover = a.cover || b.cover; a.publisher = a.publisher || b.publisher; a.genre = a.genre || b.genre; }
+  }
+  // ISBN 있는 책을 앞쪽으로(바코드처럼 종류·작가 소개까지 채워짐)
+  return out.sort((a, b) => (b.isbn ? 1 : 0) - (a.isbn ? 1 : 0)).slice(0, 15);
+}
+
 // 옛 책은 ISBN-10(4-06-203516-X)만 있어서 13자리로 바꾼다
 function to13(d) {
   if (/^\d{13}$/.test(d)) return d;
@@ -205,7 +221,7 @@ async function ndlSearch(q) {
   if (!r.ok) throw new Error("ndl " + r.status);
   const seen = new Set();
   return ((await r.text()).match(/<item>[\s\S]*?<\/item>/g) || []).map(fromNdl)
-    .filter(b => b.title && b.isbn && !seen.has(b.isbn) && seen.add(b.isbn))
+    .filter(b => b.title && b.isbn && !/[■�]/.test(b.title) && !seen.has(b.isbn) && seen.add(b.isbn))
     .sort((a, b) => (b.title.startsWith(q) ? 1 : 0) - (a.title.startsWith(q) ? 1 : 0)).slice(0, 15);
 }
 // openBD(출판사들이 모은 자료, 키 없음): 책 소개(TextType 03 내용 소개 → 02 짧은 소개)와 표지
