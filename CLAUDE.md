@@ -567,6 +567,6 @@ booktrack-mockup.html      # 2단계 화면 시안 (배포 안 함)
 - **2026-12-16 스페인어·프랑스어 스토어 등록정보**(형 "하자"). 글 `store-assets/스토어-등록정보-스페인어.md`·`-프랑스어.md`(이름 'Book612 – Libros y frases' / 'Book612 – Livres et phrases'),
   스크린샷 `screenshots-es/`·`screenshots-fr/`(가상의 책, `screenshot-demo-es.py`·`-fr.py`), 대표 그래픽 `feature-graphic-es|fr-1024x500.png`(문구가 소행성과 겹치지 않게 폭 560px).
   앱 문구 고침(미리보기만, 번역표 ?v=13): 길들인 문장 수 'n lines from b books' / 'n frases de b libros' / 'n phrases de b livres'.
-  Play Console 언어 관리에 es-ES·fr-FR 추가 → 이름·설명·대표 그래픽·스크린샷 6장·동영상(영어 홍보 영상)·AI 애셋 '라벨 지정 안함' → **저장까지**(검토 제출은 형 확인 뒤).
+  Play Console 언어 관리에 es-ES·fr-FR 추가 → 이름·설명·대표 그래픽·스크린샷 6장·동영상(영어 홍보 영상)·AI 애셋 '라벨 지정 안함' → 저장 → 형 "제출해" → 게시 개요에서 **검토 제출**(빠른 검사 후 자동 전송).
   요령: 새 언어는 한국어 그림을 흐리게 이어받음 → 그 칸의 '애셋 라이브러리 열기'를 누른 뒤 올리면 바로 그 칸에 붙고 이어받은 그림은 사라짐. **한 장씩 올리고 7초 기다려야** 빠지지 않음(빨리 올리면 일부가 사라짐), 빠진 건 라이브러리에서 체크 → '등록정보에 연결'.
   유튜브 채널 번역 스페인어·프랑스어 추가, 한국어·일본어 설명의 언어 줄도 다섯 언어로 고쳐 게시(원본 `store-assets/youtube/채널-설명.md`).
