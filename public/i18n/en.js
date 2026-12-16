@@ -282,7 +282,7 @@ window.BT_I18N_EN = {
   "책별로": "By book",
   "개": "",
   "마음에 남은 문장을 여우처럼 하나씩": "Lines that stayed with you, tamed one by one like the fox",
-  "{b}권에서 {n}개": "{n} from {b} books",
+  "{b}권에서 {n}개": "{n} lines from {b} books",
   "길들인 문장은 나에게 하나뿐인 문장이 돼요. 읽다가 멈춘 자리를 모아 두었어요.": "A tamed line becomes one of a kind to you. Here are the places where you paused.",
   "여우야, 문장 하나 꺼내 줘": "Fox, pull out a line for me",
   "읽다가 마음에 남은 문장을 적어 두면": "Write down lines that stay with you,",

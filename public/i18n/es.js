@@ -282,7 +282,7 @@ window.BT_I18N_ES = {
   "책별로": "Por libro",
   "개": "",
   "마음에 남은 문장을 여우처럼 하나씩": "Frases que se quedaron contigo, domesticadas una a una como el zorro",
-  "{b}권에서 {n}개": "{n} de {b} libros",
+  "{b}권에서 {n}개": "{n} frases de {b} libros",
   "길들인 문장은 나에게 하나뿐인 문장이 돼요. 읽다가 멈춘 자리를 모아 두었어요.": "Una frase domesticada se vuelve única para ti. Aquí están los lugares donde te detuviste.",
   "여우야, 문장 하나 꺼내 줘": "Zorro, sácame una frase",
   "읽다가 마음에 남은 문장을 적어 두면": "Anota las frases que se quedan contigo,",

@@ -282,7 +282,7 @@ window.BT_I18N_FR = {
   "책별로": "Par livre",
   "개": "",
   "마음에 남은 문장을 여우처럼 하나씩": "Les phrases qui vous ont marqué, apprivoisées une à une comme le renard",
-  "{b}권에서 {n}개": "{n} de {b} livres",
+  "{b}권에서 {n}개": "{n} phrases de {b} livres",
   "길들인 문장은 나에게 하나뿐인 문장이 돼요. 읽다가 멈춘 자리를 모아 두었어요.": "Une phrase apprivoisée devient unique pour vous. Voici les endroits où vous vous êtes arrêté.",
   "여우야, 문장 하나 꺼내 줘": "Renard, sors-moi une phrase",
   "읽다가 마음에 남은 문장을 적어 두면": "Notez les phrases qui vous restent,",
